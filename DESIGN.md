@@ -1,0 +1,303 @@
+# DESIGN.md: sistema de diseño de Cotizador PDF
+
+Fuente de verdad visual. Toda pantalla, el correo HTML y la plantilla de Google Docs deben respetarlo. Análisis de referencias: `docs/referencias/ANALISIS.md`. Página de validación (solo en desarrollo): `http://localhost:3000/design-preview`.
+
+---
+
+## 1. Dirección visual
+
+**Herramienta de trabajo sobria, rápida y confiable.** Fondo blanco roto, superficies gris muy tenue, texto gris pizarra oscuro y un solo acento **verde azulado**. Montos grandes con cifras tabulares, botones grandes para el pulgar, bordes de 1 px y casi sin sombras.
+
+Por qué: el dueño cotiza desde el celular, a veces con una mano, dictando y al sol. Mandan el contraste, los objetivos táctiles amplios y la lectura rápida de montos. El verde azulado se distingue del azul de "info", del verde de "éxito" y del rojo de "error": así el color de acción nunca se confunde con un estado. Una sola familia tipográfica (IBM Plex Sans) une app, correo y PDF, y sus cifras tabulares alinean los montos.
+
+De las referencias se toma: CTA de ancho completo en la zona del pulgar; tarjetas con título fuerte y línea secundaria; encabezados de sección con icono, título y ayuda; grilla de 2 columnas que pasa a 1; cabecera del PDF en dos columnas; totales alineados a la derecha.
+
+---
+
+## 2. Tokens
+
+Definidos en `web/app/globals.css` (`@theme`). Es el **único** lugar con hex en el código de la app. La paleta por defecto de Tailwind está desactivada (`--color-*: initial`): solo existen estas clases de color.
+
+### 2.1 Color
+
+| Token | Hex | Uso | Contraste |
+|---|---|---|---|
+| `background` | `#FAFAF9` | Fondo de la app | — |
+| `surface` | `#F2F4F4` | Bloques secundarios, encabezado de tabla, filas alternas | — |
+| `surface-elevated` | `#FFFFFF` | Tarjetas, inputs, diálogos, menús | — |
+| `surface-muted` | `#E6EAEC` | Skeleton, fondo de campo deshabilitado | — |
+| `border` | `#DCE1E3` | Divisores, borde de tarjetas | decorativo |
+| `border-strong` | `#7D888E` | Borde de inputs y botón secundario | 3.6:1 sobre blanco (≥ 3:1 UI) |
+| `text` | `#1F2A37` | Texto principal | 14.5:1 |
+| `text-muted` | `#4F5B66` | Ayudas, metadatos, labels secundarios | 6.9:1 (6.3 sobre `surface`) |
+| `accent` | `#0F766E` | Botón primario, enlaces, foco, selección | 5.5:1 |
+| `accent-hover` | `#0B5D57` | Hover/activo del acento | 7.7:1 |
+| `accent-contrast` | `#FFFFFF` | Texto sobre acento | 5.5:1 |
+| `accent-soft` | `#E7F3F1` | Opción activa, fila seleccionada | texto `accent` 4.8:1 |
+| `success` | `#2F7A3B` | Enviada, campo válido | 5.3:1 |
+| `success-soft` | `#EAF5EC` | Fondo de aviso/badge de éxito | 4.7:1 |
+| `warning` | `#93590A` | Cuota, avisos | 5.7:1 |
+| `warning-soft` | `#FBF3E4` | Fondo de aviso de advertencia | 5.2:1 |
+| `error` | `#B42318` | Error, anular, peligro | 6.6:1 |
+| `error-soft` | `#FCEEEC` | Fondo de aviso/badge de error | 5.8:1 |
+| `info` | `#2557B8` | Información neutra, "Generada" | 6.7:1 |
+| `info-soft` | `#EAF0FB` | Fondo de aviso de info | 5.9:1 |
+
+Regla: cada `*-soft` va con el texto de su color base (nunca texto gris sobre `*-soft`).
+
+### 2.2 Tipografía
+
+- **IBM Plex Sans** (Google Fonts, vía `next/font/google`, variable `--font-plex`). Pesos 400, 500, 600 y 700. Tiene cifras tabulares (`font-variant-numeric: tabular-nums`). Respaldo: `ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif`.
+- Una sola familia. La segunda permitida no se usa: con los pesos basta para la jerarquía.
+
+| Rol | Clase Tailwind | Tamaño / interlineado | Peso |
+|---|---|---|---|
+| Total grande | `text-4xl` | 36 / 40 px | 600, tabular |
+| Título de pantalla | `text-2xl` (móvil) · `text-3xl` (≥ 768) | 24/32 · 30/36 | 600 |
+| Título de tarjeta / diálogo | `text-lg` | 18 / 28 | 600 |
+| Cuerpo / inputs | `text-base` | 16 / 24 | 400 (inputs siempre de 16 px o más: así iOS no hace zoom) |
+| Label de campo | `text-sm` | 14 / 20 | 500 |
+| Texto secundario, tabla densa | `text-sm` | 14 / 20 | 400 |
+| Ayuda, metadatos | `text-xs`–`text-sm` | 12/16 · 14/20 | 400 |
+| Etiqueta de sección | `text-xs uppercase tracking-[0.08em]` | 12 / 16 | 600, `text-muted` |
+
+Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se alinea a la derecha en columnas.
+
+### 2.3 Radios, bordes y sombras
+
+| Token | Valor | Uso |
+|---|---|---|
+| `rounded-sm` | 4 px | Badges, chips pequeños |
+| `rounded-md` | 8 px | Botones, inputs, selector |
+| `rounded-lg` | 12 px | Tarjetas, diálogos, menús, toasts |
+| `rounded-full` | — | Solo el botón de micrófono (circular) y puntos de estado |
+
+- Bordes siempre de 1 px (`border-border` o `border-border-strong`). El foco usa `outline` de 2 px con el acento y 2 px de separación.
+- Sombras: solo `shadow-menu` (menús, autocompletar, toasts) y `shadow-dialog` (diálogos). El resto de sombras de Tailwind está desactivado.
+
+### 2.4 Espaciado y layout
+
+- Múltiplos de 4 px (escala de Tailwind: `1` = 4 px). Uso típico: 8 px entre label y campo, 16 px entre campos, 24 px entre bloques, 32 px entre secciones.
+- Márgenes de página: 16 px (móvil) · 24 px (≥ 768) · 32 px (≥ 1024).
+- Anchos máximos: formulario `max-w-2xl` (672 px) · historial `max-w-6xl` (1152 px) · login `max-w-sm` (384 px) · diálogo `max-w-md` (448 px).
+- Breakpoints: `xs` 360 · `sm` 640 · `md` 768 · `lg` 1024 · `xl` 1280.
+- Objetivos táctiles: 44 × 44 px o más. Botón principal en móvil: 52 px de alto.
+
+---
+
+## 3. Componentes (`web/components/ui/`)
+
+| Componente | Regla |
+|---|---|
+| **Boton** `primario` | Fondo `accent`, texto `accent-contrast`, hover `accent-hover`. Una sola acción primaria por vista. |
+| **Boton** `secundario` | Fondo `surface-elevated`, borde `border-strong`, texto `text`; hover `surface`. |
+| **Boton** `peligro` | Fondo `error`, texto blanco. Solo para anular o descartar, y siempre con diálogo de confirmación. |
+| **Boton** `fantasma` | Sin fondo ni borde, texto `accent`; hover `accent-soft`. Para acciones terciarias. |
+| Tamaños | `md` 44 px (por defecto) · `lg` 52 px (CTA en móvil, ancho completo) · `icono` 44 × 44. Radio de 8 px, texto 16 px en peso 600, icono de 20 px a la izquierda. |
+| Estados | Hover (color), foco (anillo del acento), deshabilitado (opacidad 50 % + `cursor-not-allowed`), cargando (spinner en lugar del icono, texto "Generando…", `aria-busy`, no clicable). |
+| **EtiquetaSeccion** | 12 px, mayúsculas, tracking de 0.08em, peso 600, `text-muted`. Icono opcional de 16 px. Va encima del contenido que nombra. |
+| **Tarjeta** | `surface-elevated`, borde de 1 px `border`, radio de 12 px y padding de 16 px (24 px desde 768). Sin sombra. Encabezado opcional con EtiquetaSeccion y acciones a la derecha. |
+| Divisor | `<hr>` con borde superior `border`, 24 px de margen vertical. |
+| Encabezado de app | Alto de 56 px, fondo `surface-elevated` y borde inferior. Logo a la izquierda. A la derecha: en móvil, "Nueva" e "Historial" como botones-icono con texto; en escritorio, enlaces de texto. Al final, "Salir" (fantasma). Página actual con `aria-current="page"` y subrayado del acento. Sin menú hamburguesa (solo hay 2 destinos). |
+| **Dialogo** | `<dialog>` nativo con `showModal()`. `max-w-md`, radio de 12 px, `shadow-dialog`, fondo `rgb(31 42 55 / .4)`. Título 18 px semibold, descripción en `text-muted`. Acciones a la derecha (escritorio) o apiladas a ancho completo (móvil), con la acción confirmatoria al final. Escape y "Cancelar" cierran. Si la acción es destructiva, el botón es `peligro` y nombra la acción ("Anular cotización"). |
+| **Toast** | Abajo al centro en móvil (sobre el CTA, 16 px de margen) y abajo a la derecha en escritorio. `surface-elevated`, borde, `shadow-menu`, icono del tono, texto de 14 px y botón cerrar de 44 px. Dura 5 s (los de error se quedan hasta cerrarlos). Región `aria-live="polite"` (error: `assertive`). Máximo 3. |
+| **Aviso** | En línea: fondo `*-soft`, borde de 1 px del tono al 30 %, icono de 20 px, título opcional en semibold y texto. `role="alert"` solo para errores; el resto, `role="status"`. |
+| **Skeleton** | Bloques `surface-muted` con radio de 4 a 8 px; pulsa suave (desactivado con reduced-motion). El contenedor lleva `aria-busy="true"` y un texto oculto "Cargando…". |
+| **EstadoVacio** | Centrado, icono de 24 px en un círculo `surface` de 48 px, título de 16 px semibold, una línea `text-muted` y una acción opcional. Variante `error`: icono `CloudSlash` en color `error` + botón "Reintentar". |
+| **Badge** | Alto de 24 px, radio de 4 px, fondo `*-soft`, texto del tono, icono de 16 px **y** texto (nunca solo color). |
+
+---
+
+## 4. Formularios
+
+**Campo base** (`Campo`)
+- Label siempre visible encima (14 px, peso 500), asociado con `htmlFor`/`id`. Nunca solo placeholder.
+- Input de 44 px de alto (área de texto: 96 px mínimo, crece), fondo `surface-elevated`, borde de 1 px `border-strong`, radio de 8 px, texto de 16 px y padding horizontal de 12 px.
+- Ayuda debajo (14 px, `text-muted`), enlazada con `aria-describedby`.
+- **Foco:** borde `accent` + anillo de 2 px del acento.
+- **Error:** borde `error`, `aria-invalid="true"`, mensaje debajo en `error` con icono `WarningCircle`, enlazado por `aria-describedby`. El mensaje reemplaza a la ayuda. Se valida al salir del campo y al enviar, no en cada tecla.
+- **Éxito** (solo cuando aporta, p. ej. correo verificado): borde `success` + icono `CheckCircle` y texto corto.
+- **Deshabilitado:** fondo `surface-muted`, texto `text-muted`, sin borde fuerte.
+- Tipos: texto (`text`), número (`inputMode="decimal"`, alineado a la derecha, tabular), correo (`type="email"`, `autoComplete="email"`), teléfono (`type="tel"`, `inputMode="tel"`), área de texto.
+- Indicar lo **opcional** con "(opcional)" en el label, no lo obligatorio con asteriscos.
+
+**Campo de dinero** (`CampoDinero`)
+- Prefijo fijo "S/" en `text-muted`, dentro del campo a la izquierda. El importe se alinea **a la derecha** con cifras tabulares, igual que en tablas y totales.
+- Acepta "1250", "1250.5", "1,250.50" y "12,5". Al salir del campo se muestra con 2 decimales ("1,250.50"). Internamente siempre son **céntimos enteros**.
+
+**Autocompletar** (`Autocompletar`: cliente y catálogo)
+- Patrón combobox ARIA 1.2: input `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant` y lista `role="listbox"` con opciones `role="option"`.
+- Teclado: ↓/↑ mueven, Enter elige, Escape cierra (segundo Escape limpia), Tab cierra sin elegir.
+- Menú: `surface-elevated`, borde, `shadow-menu`, radio de 12 px, hasta 6 opciones visibles de 52 px de alto (título + línea secundaria: documento del cliente o precio y unidad del catálogo). Opción activa en `accent-soft`. Coincidencia sin distinguir tildes ni mayúsculas.
+- Sin resultados: "No encontramos coincidencias" + acción opcional ("Crear cliente nuevo").
+
+**Botón de micrófono** (`BotonMicrofono`) y **CampoConVoz**
+- Circular de 44 px, dentro del campo a la derecha.
+- Estados:
+  - **inactivo:** icono `Microphone` en `text-muted`, sin borde (ya está dentro del campo); hover `accent-soft`. `aria-label="Dictar <campo>"`.
+  - **escuchando:** fondo `accent`, icono blanco, anillo que pulsa, `aria-pressed="true"`, `aria-label="Detener dictado"`.
+  - **error de permiso:** icono `MicrophoneSlash` en `error`, con ayuda debajo: "Activa el permiso del micrófono en tu navegador."
+  - **no soportado:** el botón **no se muestra** y la ayuda dice "Usa el micrófono de tu teclado para dictar".
+- Región `aria-live="polite"` oculta que anuncia "Escuchando…", "Texto agregado" o el error.
+- Mientras escucha, el texto parcial se ve debajo en itálica `text-muted`. Al terminar, se agrega al valor con un espacio (o lo reemplaza si el campo estaba vacío).
+
+**Tabla de ítems** (`TablaItems`)
+- Desde 640 px: tabla con columnas N.º | Descripción | Cant. | Unidad | P. unit. | Importe | (quitar). Encabezado `surface`, 12 px en mayúsculas. Números a la derecha con cifras tabulares. Filas de 52 px con divisores.
+- Bajo 640 px: cada ítem es una tarjeta con descripción arriba, Cant. + Unidad + P. unit. en una fila e importe destacado a la derecha. Botón "Quitar" de 44 px.
+- "Agregar ítem" (secundario, icono `Plus`) al pie. Los inputs de la tabla tienen `aria-label` con el número de línea ("Cantidad, ítem 2").
+
+**Bloque de totales** (`BloqueTotales`)
+- Alineado a la derecha (escritorio) o a ancho completo (móvil), en `surface`.
+- Filas: Subtotal y IGV (18 %) en 16 px `text-muted`; divisor; **Total** en 36 px semibold `text`, tabular.
+- La **nota de IGV siempre visible** debajo: "Los precios no incluyen IGV; se suma el 18 %." o "Los precios ya incluyen IGV (18 %).", según la configuración.
+
+---
+
+## 5. Historial
+
+- **Móvil (< 768):** lista de tarjetas. Línea 1: número (tabular, semibold) + badge a la derecha. Línea 2: cliente. Línea 3: fecha · total (a la derecha, tabular, semibold). Toda la tarjeta abre el detalle; el menú de acciones (`DotsThreeVertical`, 44 px) queda aparte.
+- **Desde 768:** tabla densa con filas de 44 px y texto de 14 px: N.º | Fecha | Cliente | Total (derecha) | Estado | Acciones. Encabezado fijo `surface`. Hover de fila `surface`.
+- **Búsqueda:** campo con icono `MagnifyingGlass` y label visible "Buscar" (o `aria-label` si el diseño lo exige), placeholder "Cliente o número". Filtra 300 ms después de dejar de escribir.
+- **Filtros por estado:** chips/segmentado de 44 px: Todas · Generadas · Enviadas · Anuladas · Con error. Activo en `accent-soft` + borde `accent`, con `aria-pressed`.
+- **Paginación:** "Anterior / Siguiente" (botones secundarios con caret) + "Página 2 de 5" en el centro. 20 por página.
+- **Badges de estado** (texto + icono, nunca solo color):
+
+| Estado | Texto | Icono | Tono |
+|---|---|---|---|
+| GENERANDO | Generando | `HourglassMedium` | neutro (`surface` / `text-muted`) |
+| GENERADA | Generada | `FilePdf` | info |
+| ENVIADA | Enviada | `PaperPlaneTilt` | success |
+| ANULADA | Anulada | `Prohibit` | neutro (`surface` / `text-muted`), sin tachado |
+| ERROR | Error | `WarningCircle` | error |
+
+- **Acciones por fila** (según estado): Ver PDF (`Eye`) · Enviar (`PaperPlaneTilt`) · Reenviar (`ArrowsClockwise`) · Anular (`Prohibit`, con confirmación). En escritorio, los 2 primeros son botones-icono con tooltip/`aria-label` y el resto va en el menú; en móvil, todo va en el menú.
+
+---
+
+## 6. Correo HTML (Apps Script, `MailApp`)
+
+Excepción a la regla de "sin hex sueltos": los clientes de correo no entienden variables CSS.
+
+- Layout en `<table role="presentation">` anidadas, **estilos en línea**, ancho máximo de 600 px centrado, padding de 24 px. Sin imágenes de fondo ni CSS externo. Logo como texto (wordmark) o PNG alojado en Drive, con `alt`.
+- Fuentes: `font-family: 'IBM Plex Sans', Arial, Helvetica, sans-serif;`. Texto de 16 px, interlineado de 24 px. Total en 24 px y peso 600.
+- Estructura: wordmark → saludo ("Hola, {{CLIENTE_NOMBRE}}:") → una frase ("Te enviamos la cotización COT-2026-0012.") → caja de resumen (número, fecha, válido hasta, total + nota de IGV) → "El PDF va adjunto." → datos de contacto de la empresa → pie con texto de privacidad en 12 px.
+- Sin botón "Pagar" ni enlaces de pago. El PDF va **adjunto** (no solo enlazado).
+- Hex a usar:
+
+| Uso | Hex |
+|---|---|
+| Fondo exterior | `#FAFAF9` |
+| Caja de contenido | `#FFFFFF` |
+| Caja de resumen | `#F2F4F4` |
+| Borde | `#DCE1E3` |
+| Texto | `#1F2A37` |
+| Texto secundario | `#4F5B66` |
+| Acento (wordmark, enlaces, total) | `#0F766E` |
+
+---
+
+## 7. Plantilla de Google Docs (PDF)
+
+Segunda excepción a la regla de hex.
+
+- **Página:** A4 vertical, márgenes de 2 cm (arriba/abajo) y 2 cm (izq./der.).
+- **Fuentes:** IBM Plex Sans (Docs → Fuente → "Más fuentes" → buscar "IBM Plex Sans"). Si no está, Arial. Cuerpo de 10 pt; títulos de 16 pt semibold; total de 14 pt en negrita.
+- **Colores:** texto `#1F2A37`, texto secundario `#4F5B66`, acento `#0F766E` (solo el título "COTIZACIÓN" y el total), encabezado de tabla `#F2F4F4`, líneas `#DCE1E3`. Debe leerse bien impreso en blanco y negro.
+- **Orden de bloques y marcadores:**
+
+1. **Empresa y logo** (tabla de 2 columnas sin bordes):
+   - Izquierda: logo (imagen) + `{{EMPRESA_NOMBRE}}` en 14 pt semibold, y debajo, en 9 pt secundario: `RUC {{EMPRESA_RUC}}` · `{{EMPRESA_DIRECCION}}` · `{{EMPRESA_TELEFONO}}` · `{{EMPRESA_CORREO}}`.
+   - Derecha (alineada a la derecha): "COTIZACIÓN" en 16 pt con acento, `{{NUMERO}}` en 12 pt semibold, `Fecha: {{FECHA}}` y `Válida hasta: {{VALIDO_HASTA}}`.
+2. Línea de 1 pt `#DCE1E3`.
+3. **Cliente:** etiqueta "CLIENTE" (8 pt, mayúsculas, secundario), `{{CLIENTE_NOMBRE}}` (11 pt semibold), `{{CLIENTE_DOC}}` · `{{CLIENTE_CORREO}}` · `{{CLIENTE_TELEFONO}}`.
+4. **Tabla de ítems** (ancho completo; encabezado con fondo `#F2F4F4`, texto de 8 pt en mayúsculas; filas separadas por líneas `#DCE1E3` de 0.5 pt, sin bordes verticales):
+   `N.º | Descripción | Cant. | Unidad | P. unit. | Importe`.
+   Fila modelo (la única; Apps Script la duplica por ítem): `{{ITEM_LINEA}} | {{ITEM_DESCRIPCION}} | {{ITEM_CANTIDAD}} | {{ITEM_UNIDAD}} | {{ITEM_PRECIO}} | {{ITEM_IMPORTE}}`. Números alineados a la derecha. Anchos aprox.: 6 % · 46 % · 10 % · 10 % · 14 % · 14 %.
+5. **Notas y totales** (tabla de 2 columnas sin bordes):
+   - Izquierda: "NOTAS" + `{{NOTAS}}`.
+   - Derecha, alineada a la derecha: `Subtotal {{SUBTOTAL}}`, `IGV ({{IGV_PORCENTAJE}} %) {{IGV}}`, línea, `Total {{TOTAL}}` en 14 pt negrita con acento, y debajo `{{NOTA_IGV}}` en 8 pt secundario.
+6. **Condiciones:** "CONDICIONES" + `{{CONDICIONES}}`.
+7. **Forma de pago:** "FORMA DE PAGO" + `{{FORMA_PAGO}}`.
+8. **Privacidad** (pie, 8 pt secundario): `{{TEXTO_PRIVACIDAD}}`.
+
+- Nunca usar las palabras "factura", "boleta" ni "comprobante". El documento se titula **COTIZACIÓN**.
+- Los montos llegan ya formateados ("S/ 1,250.00").
+- La maqueta visual está en `/design-preview`, sección "Maqueta A4".
+
+---
+
+## 8. Iconografía
+
+- **Phosphor** (`@phosphor-icons/react`), siempre `weight="light"`, en tamaños de **16, 20 o 24 px** (16 en badges y texto pequeño, 20 en botones e inputs, 24 en estados vacíos y encabezados).
+- Importar desde `@phosphor-icons/react/ssr` con los nombres `XxxIcon` (p. ej. `MicrophoneIcon`). Esa entrada no usa contexto de React: sirve en Server y Client Components.
+- El icono hereda `currentColor`. Si acompaña texto, va con `aria-hidden`; si va solo en un botón, el botón lleva `aria-label`.
+- Prohibido usar emojis o iconos genéricos. Esta app **no usa fotografías**.
+- Se verificó que todos existen en Phosphor, así que no hay iconos propios (`web/components/icons/` no existe). Si algún día falta uno: SVG de línea, viewBox de 256 y trazo de 12 (equivale a `light`), en esa carpeta.
+
+| Concepto | Icono |
+|---|---|
+| Dictar / sin permiso | `MicrophoneIcon` / `MicrophoneSlashIcon` |
+| PDF, generada | `FilePdfIcon` |
+| Enviar, enviada | `PaperPlaneTiltIcon` |
+| Historial | `ClockCounterClockwiseIcon` |
+| Buscar | `MagnifyingGlassIcon` |
+| Cliente | `UserIcon` |
+| Anular, anulada | `ProhibitIcon` |
+| Reenviar | `ArrowsClockwiseIcon` |
+| Alerta / error | `WarningIcon` / `WarningCircleIcon` |
+| Cerrar sesión | `SignOutIcon` |
+| Agregar / quitar / corregir | `PlusIcon` / `TrashIcon` / `PencilSimpleIcon` |
+| Cerrar / listo / éxito / info | `XIcon` / `CheckIcon` / `CheckCircleIcon` / `InfoIcon` |
+| Cargando / generando | `SpinnerGapIcon` / `HourglassMediumIcon` |
+| Ver / ocultar contraseña | `EyeIcon` / `EyeSlashIcon` |
+| Login | `LockIcon` |
+| Más acciones / filtros | `DotsThreeVerticalIcon` / `FunnelIcon` |
+| Correo / teléfono / documento | `EnvelopeIcon` / `PhoneIcon` / `IdentificationCardIcon` |
+| Vacío / sin conexión | `FileTextIcon` / `CloudSlashIcon` |
+| Navegación | `CaretDownIcon` `CaretLeftIcon` `CaretRightIcon` `ArrowLeftIcon` |
+
+---
+
+## 9. Animación
+
+- Solo transiciones cortas, de **150 a 200 ms** `ease-out`: color, borde, opacidad y aparición de menús, toasts y diálogos (opacidad + 4 px de desplazamiento).
+- El estado **escuchando** del micrófono puede pulsar (anillo, 1.4 s en bucle).
+- Los spinners giran (`animate-spin`) y el skeleton pulsa.
+- Todo respeta `prefers-reduced-motion: reduce`: se anulan animaciones y transiciones (regla global en `globals.css`; en componentes se usa `motion-safe:`).
+
+---
+
+## 10. Microcopia (es-PE, profesional y cercano)
+
+| Contexto | Texto |
+|---|---|
+| Botón principal del formulario | **Generar PDF** |
+| Vista previa | **Enviar** · **Corregir** · **Descartar** |
+| Éxito al enviar | "Listo. Enviamos la cotización COT-2026-0012 a cliente@correo.com." |
+| Confirmar anular | "¿Anular la cotización COT-2026-0012? Seguirá en tu historial, pero ya no podrás enviarla." → **Anular cotización** / **Cancelar** |
+| Confirmar descartar | "¿Descartar esta cotización? Se perderán los cambios." → **Descartar** / **Seguir editando** |
+| Error de campo | "Escribe un correo válido, por ejemplo nombre@correo.com." |
+| Error de cantidad | "La cantidad debe ser mayor que cero." |
+| Historial vacío | "Aún no tienes cotizaciones. Crea la primera en menos de un minuto." → **Nueva cotización** |
+| Sin resultados | "No encontramos cotizaciones con esa búsqueda." |
+| Error de conexión | "No pudimos conectar. Revisa tu internet e inténtalo de nuevo." → **Reintentar** |
+| Cuota de correo | "Llegamos al límite diario de correos de Google. Podrás enviar de nuevo mañana; el PDF ya está guardado." |
+| Dictado | "Escuchando… habla con normalidad." · "No escuchamos nada. Toca el micrófono e inténtalo otra vez." · "Activa el permiso del micrófono en tu navegador." · "Usa el micrófono de tu teclado para dictar." |
+| Login | "Ingresa tu contraseña" · "Contraseña incorrecta. Inténtalo de nuevo." |
+
+Reglas: tratar de "tú"; frases cortas; verbos concretos en los botones; sin tecnicismos ("no pudimos conectar", no "error 500"). Nunca "factura", "comprobante" ni "garantizado".
+
+---
+
+## 11. No hacer
+
+- No usar emojis como iconos ni iconos que no sean de Phosphor (salvo los propios justificados en la sección 8).
+- No usar gradientes, sombras pesadas ni sombras fuera de menús, toasts y diálogos.
+- No usar más de 2 familias tipográficas (hoy se usa 1).
+- No poner hex sueltos en componentes: solo tokens. Excepciones: el correo HTML y la guía de Docs.
+- No usar texto gris claro que falle AA, ni placeholders como única etiqueta.
+- No usar botones píldora, salvo el micrófono circular.
+- No señalar un estado solo con color.
+- No hacer objetivos táctiles de menos de 44 px.
+- No agregar modo oscuro, landing pública, roles, pagos ni métricas.
+- No usar las palabras "factura", "boleta", "comprobante" ni "garantizado". No ocultar si los precios incluyen IGV.
