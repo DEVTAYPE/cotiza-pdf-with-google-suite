@@ -1,0 +1,8 @@
+{
+  "name": "cotizador-pdf-gas",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "push": "clasp push"
+  }
+}

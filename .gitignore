@@ -1,0 +1,13 @@
+# Secretos
+.env*
+!.env.example
+.clasprc.json
+
+# Dependencias y builds
+node_modules
+.next
+*.tsbuildinfo
+
+# Sistema
+.DS_Store
+Thumbs.db

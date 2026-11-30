@@ -1,0 +1,6 @@
+# Solo se sube el código de src/. Pruebas y package.json se quedan en local.
+**/test/**
+**/package.json
+**/package-lock.json
+**/node_modules/**
+**/*.md
