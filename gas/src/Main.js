@@ -62,6 +62,15 @@ var ACCIONES = {
   },
   'cotizacion.generar': function (datos) {
     return generarCotizacion(exigir(validarGenerar(datos)));
+  },
+  'cotizacion.enviar': function (datos) {
+    return enviarCotizacion(exigir(validarNumero(datos.numero)));
+  },
+  'cotizacion.reenviar': function (datos) {
+    return reenviarCotizacion(exigir(validarReenviar(datos)));
+  },
+  'cotizacion.anular': function (datos) {
+    return anularCotizacion(exigir(validarNumero(datos.numero)));
   }
 };
 

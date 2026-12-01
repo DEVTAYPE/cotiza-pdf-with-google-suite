@@ -155,5 +155,5 @@ function validarTextoBusqueda(texto) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { validarCliente, validarItems, validarTextoBusqueda, limpiarTexto, TIPOS_DOC };
+  module.exports = { validarCliente, validarItems, validarTextoBusqueda, limpiarTexto, TIPOS_DOC, RE_CORREO };
 }

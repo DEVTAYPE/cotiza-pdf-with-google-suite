@@ -185,3 +185,20 @@ test('ERROR_INTERNO con mensaje claro y ya registrado no se registra dos veces',
   assert.match(r.error.mensaje, /COT-2026-0001/);
   assert.equal(e.registros.length, 0);
 });
+
+test('acciones de la Fase 3 registradas', () => {
+  for (const a of ['cotizacion.generar', 'cotizacion.enviar', 'cotizacion.reenviar', 'cotizacion.anular']) assert.equal(typeof ACCIONES[a], 'function', a);
+});
+
+test('cotizacion.reenviar sin confirmar: true → DATOS_INVALIDOS sin reenviar', () => {
+  global.RE_NUMERO_COTIZACION = /^COT-(\d{4})-(\d{4})$/;
+  global.reenviarCotizacion = () => assert.fail('no debe reenviar');
+  const r = llamar('cotizacion.reenviar', { numero: 'COT-2026-0001', confirmar: 'true' });
+  assert.equal(codigo(r), 'DATOS_INVALIDOS');
+  assert.ok(r.error.campos.confirmar);
+});
+
+test('cotizacion.enviar con número mal formado → DATOS_INVALIDOS', () => {
+  global.enviarCotizacion = () => assert.fail('no debe enviar');
+  assert.ok(llamar('cotizacion.enviar', { numero: 'COT-1' }).error.campos.numero);
+});

@@ -4,7 +4,7 @@ Las hojas se crean con `instalar()` (`gas/src/Hojas.js`), que se ejecuta a mano 
 
 El código lee las columnas por nombre de encabezado, no por posición.
 
-**Formatos:** texto (`@`) en `Config.valor`, `Clientes.num_doc`, `Clientes.telefono`, `Cotizaciones.numero` e `Items.numero_cotizacion`, para conservar los ceros a la izquierda y el `+`. Montos con `0.00`. Todo texto que se escribe pasa por `sanearCelda()` (`gas/src/Seguridad.js`).
+**Formatos:** texto (`@`) en `Config.valor`, `Clientes.num_doc`, `Clientes.telefono`, `Cotizaciones.numero`, `Cotizaciones.idempotencia` e `Items.numero_cotizacion`, para conservar los ceros a la izquierda y el `+`. Montos con `0.00`. Todo texto que se escribe pasa por `sanearCelda()` (`gas/src/Seguridad.js`).
 
 **Montos:** en el código y en la API son **enteros en céntimos** (S/ 12.50 → `1250`). En Sheets se guardan en soles con 2 decimales. La conversión se hace solo al leer y escribir la hoja.
 
@@ -29,7 +29,7 @@ El código lee las columnas por nombre de encabezado, no por posición.
 | CONDICIONES | |
 | FORMA_PAGO | |
 | TEXTO_PRIVACIDAD | |
-| PLANTILLA_DOC_ID | ID del Google Doc plantilla |
+| PLANTILLA_DOC_ID | ID del Google Doc plantilla (lo escribe `crearPlantilla()`) |
 | CARPETA_PDF_ID | ID de carpeta de Drive |
 | CARPETA_RESPALDO_ID | ID de carpeta de Drive |
 | CORREO_COPIA | opcional |
@@ -53,11 +53,18 @@ El código lee las columnas por nombre de encabezado, no por posición.
 `numero | fecha | valido_hasta | cliente_id | cliente_nombre | cliente_correo | moneda | subtotal | igv | total | precios_incluyen_igv | estado | pdf_id | pdf_url | notas | idempotencia | enviada_en | reenvios | ultimo_reenvio_en | creada_en`
 
 - `numero`: correlativo `COT-AAAA-NNNN`; se reinicia cada año.
-- `estado`: `GENERANDO` / `GENERADA` / `ENVIADA` / `ANULADA` / `ERROR`
+- `estado`: `GENERANDO` / `GENERADA` / `ENVIADA` / `ANULADA` / `ERROR`. Transiciones en `docs/API.md` (Estados de una cotización) y `gas/src/Estados.js`.
+- `fecha`, `valido_hasta` (= fecha + `VALIDEZ_DIAS`), `enviada_en`, `ultimo_reenvio_en` y `creada_en`: fecha y hora (Lima).
+- `precios_incluyen_igv`: `SI` / `NO`, copiado de Config al generar (el correo usa este valor, no el de Config actual).
+- `idempotencia`: UUID v4 que manda la web; evita duplicados por doble clic.
+- `pdf_id` / `pdf_url`: PDF en `CARPETA_PDF_ID`, vacíos mientras está `GENERANDO`.
+- `reenvios`: entero, empieza en 0.
 
 ## Items
 
 `numero_cotizacion | linea | codigo | descripcion | unidad | cantidad | precio_unitario | importe`
+
+- Se escriben al terminar el PDF, una fila por ítem (`linea` desde 1). `importe` es el de `calcularTotales`.
 
 ## Log
 

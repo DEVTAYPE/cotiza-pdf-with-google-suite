@@ -105,3 +105,126 @@ test('filaACotizacion convierte montos a céntimos y normaliza estado', () => {
   assert.equal(filaACotizacion(t.indice, t.filas[1]).reenvios, 2);
   assert.equal(filaACotizacion(t.indice, t.filas[1]).total, 12);
 });
+
+// ---- Tramo B: validación y acciones con dobles ----
+
+Object.assign(global, require('../src/Correlativo.js'), require('../src/Estados.js'), require('../src/Formato.js'), require('../src/Plantilla.js'));
+global.RE_NUMERO_COTIZACION = /^COT-(\d{4})-(\d{4})$/;
+const { validarNumero, validarReenviar } = require('../src/Cotizaciones.js');
+
+test('validarNumero normaliza y rechaza formatos inválidos', () => {
+  assert.deepEqual(validarNumero(' cot-2026-0001 '), { ok: true, campos: {}, valor: 'COT-2026-0001' });
+  for (const n of [undefined, '', 'COT-2026-1', 'COT-26-0001', 12, 'COT-2026-0001x']) assert.ok(validarNumero(n).campos.numero, String(n));
+});
+
+test('validarReenviar exige confirmar === true', () => {
+  assert.equal(validarReenviar({ numero: 'COT-2026-0001', confirmar: true }).valor, 'COT-2026-0001');
+  for (const confirmar of [undefined, false, 'true', 1, 'si']) {
+    const r = validarReenviar({ numero: 'COT-2026-0001', confirmar });
+    assert.equal(r.ok, false);
+    assert.ok(r.campos.confirmar, String(confirmar));
+  }
+  assert.ok(validarReenviar({ confirmar: true }).campos.numero);
+});
+
+// Hoja Cotizaciones en memoria + LockService, MailApp y DriveApp falsos.
+function prepararHoja(filas) {
+  const encabezados = ESQUEMA.Cotizaciones;
+  const datos = filas.map((o) => encabezados.map((c) => (c in o ? o[c] : '')));
+  const escritos = [];
+  const hoja = { getRange: (f, c) => ({ setValue: (v) => { datos[f - 2][c - 1] = v; escritos.push([f, encabezados[c - 1], v]); } }) };
+  const candado = { liberado: 0, waitLock() {}, releaseLock() { this.liberado++; } };
+  const correos = [];
+  Object.assign(global, {
+    LockService: { getScriptLock: () => candado },
+    leerTabla: () => ({ hoja, indice: indiceColumnas(encabezados), filas: datos }),
+    obtenerConfig: () => ({ SIMBOLO: 'S/', EMPRESA_NOMBRE: 'ABC LIMA', EMPRESA_CORREO: 'hola@abc.pe', CORREO_COPIA: 'yo@abc.pe', TEXTO_PRIVACIDAD: 'p' }),
+    MailApp: { cuota: 100, getRemainingDailyQuota() { return this.cuota; }, sendEmail: (o) => correos.push(o) },
+    DriveApp: { getFileById: (id) => ({ getBlob: () => ({ pdf: id }) }) },
+    ZONA_HORARIA: 'America/Lima',
+    Utilities: { formatDate: () => '30/11/2026' },
+    fechaAIso: () => '2026-11-30T22:00:00-05:00',
+  });
+  return { datos, escritos, candado, correos };
+}
+const fila = (estado, extra = {}) => ({
+  numero: 'COT-2026-0001', estado, cliente_nombre: 'Ana', cliente_correo: 'ana@correo.pe', total: 118, reenvios: 0,
+  precios_incluyen_igv: 'NO', pdf_id: 'pdf1', fecha: new Date(), valido_hasta: new Date(), ...extra,
+});
+const { enviarCotizacion, reenviarCotizacion, anularCotizacion } = (() => {
+  const m = require('../src/Cotizaciones.js');
+  Object.assign(global, m, require('../src/Correo.js'));
+  return { enviarCotizacion: global.enviarCotizacion, reenviarCotizacion: global.reenviarCotizacion, anularCotizacion: global.anularCotizacion };
+})();
+const codigoDe = (fn) => { try { fn(); return 'OK'; } catch (e) { return e.codigo || e.message; } };
+
+test('enviar una GENERADA: correo con PDF, bcc, name y replyTo; queda ENVIADA', () => {
+  const h = prepararHoja([fila('GENERADA')]);
+  const r = global.enviarCotizacion('COT-2026-0001');
+  assert.deepEqual(r, { numero: 'COT-2026-0001', estado: 'ENVIADA', enviada_en: '2026-11-30T22:00:00-05:00', correo: 'ana@correo.pe' });
+  assert.equal(h.correos.length, 1);
+  const c = h.correos[0];
+  assert.equal(c.to, 'ana@correo.pe');
+  assert.equal(c.bcc, 'yo@abc.pe');
+  assert.equal(c.name, 'ABC LIMA');
+  assert.equal(c.replyTo, 'hola@abc.pe');
+  assert.equal(c.subject, 'Cotización COT-2026-0001 · ABC LIMA');
+  assert.deepEqual(c.attachments, [{ pdf: 'pdf1' }]);
+  assert.deepEqual(h.escritos.map((e) => e[1]), ['estado', 'enviada_en']);
+  assert.equal(h.escritos[0][2], 'ENVIADA');
+  assert.equal(h.candado.liberado, 1);
+});
+
+test('enviar dos veces → YA_ENVIADA sin segundo correo', () => {
+  const h = prepararHoja([fila('GENERADA')]);
+  global.enviarCotizacion('COT-2026-0001');
+  assert.equal(codigoDe(() => global.enviarCotizacion('COT-2026-0001')), 'YA_ENVIADA');
+  assert.equal(h.correos.length, 1);
+  assert.equal(h.candado.liberado, 2);
+});
+
+test('enviar en otros estados → ESTADO_INVALIDO; número inexistente → NO_ENCONTRADO', () => {
+  for (const e of ['GENERANDO', 'ANULADA', 'ERROR']) {
+    const h = prepararHoja([fila(e)]);
+    assert.equal(codigoDe(() => global.enviarCotizacion('COT-2026-0001')), 'ESTADO_INVALIDO', e);
+    assert.equal(h.correos.length, 0);
+  }
+  prepararHoja([fila('GENERADA')]);
+  assert.equal(codigoDe(() => global.enviarCotizacion('COT-2026-0009')), 'NO_ENCONTRADO');
+});
+
+test('cuota menor que los destinatarios → CUOTA_AGOTADA sin enviar ni cambiar estado', () => {
+  const h = prepararHoja([fila('GENERADA')]);
+  global.MailApp.cuota = 1; // cliente + copia = 2
+  assert.equal(codigoDe(() => global.enviarCotizacion('COT-2026-0001')), 'CUOTA_AGOTADA');
+  assert.equal(h.correos.length, 0);
+  assert.equal(h.escritos.length, 0);
+});
+
+test('Google rechaza por límite al enviar → CUOTA_AGOTADA y sigue GENERADA', () => {
+  const h = prepararHoja([fila('GENERADA')]);
+  global.MailApp.sendEmail = () => { throw new Error('Service invoked too many times for one day: email.'); };
+  assert.equal(codigoDe(() => global.enviarCotizacion('COT-2026-0001')), 'CUOTA_AGOTADA');
+  assert.equal(h.escritos.length, 0);
+});
+
+test('reenviar una ENVIADA suma 1 a reenvios; en otro estado → ESTADO_INVALIDO', () => {
+  const h = prepararHoja([fila('ENVIADA', { reenvios: 2 })]);
+  const r = global.reenviarCotizacion('COT-2026-0001');
+  assert.equal(r.reenvios, 3);
+  assert.equal(r.estado, 'ENVIADA');
+  assert.deepEqual(h.escritos.map((e) => e[1]), ['reenvios', 'ultimo_reenvio_en']);
+  assert.equal(h.correos.length, 1);
+  prepararHoja([fila('GENERADA')]);
+  assert.equal(codigoDe(() => global.reenviarCotizacion('COT-2026-0001')), 'ESTADO_INVALIDO');
+});
+
+test('anular: solo GENERADA → ANULADA, sin tocar el PDF', () => {
+  const h = prepararHoja([fila('GENERADA')]);
+  assert.deepEqual(global.anularCotizacion('COT-2026-0001'), { numero: 'COT-2026-0001', estado: 'ANULADA' });
+  assert.deepEqual(h.escritos, [[2, 'estado', 'ANULADA']]);
+  for (const e of ['ENVIADA', 'ANULADA', 'GENERANDO', 'ERROR']) {
+    prepararHoja([fila(e)]);
+    assert.equal(codigoDe(() => global.anularCotizacion('COT-2026-0001')), 'ESTADO_INVALIDO', e);
+  }
+});

@@ -41,19 +41,24 @@ cotizador-pdf/
                          Toast, Dialogo, Skeleton, EstadoVacio, EtiquetaSeccion
     hooks/useDictado.ts  dictado por voz (Web Speech API, es-PE)
     lib/firma.ts                 firmar(), armarSobre(), tipos del contrato
-    lib/cliente-apps-script.ts   llamar(), prepararSobre(), enviarSobre()
+    lib/cliente-apps-script.ts   llamar(), prepararSobre(), enviarSobre() (opción tiempoMaximoMs)
     lib/formato.ts       formatearMoneda(), formatearFecha(), parsearMonto()
     lib/clases.ts        cx()
     scripts/llamar.ts    CLI de desarrollo: llama cualquier acción firmada
-    test/firma.test.ts  test/formato.test.ts
+    test/firma.test.ts  test/formato.test.ts  test/cliente.test.ts
   gas/                   Apps Script (JavaScript V8, sin transpilar)
     .clasp.json (rootDir: src)  .claspignore  package.json
     src/appsscript.json  src/Main.js (acciones)  src/Firma.js  src/Respuesta.js
     src/Hojas.js         ESQUEMA, instalar(), leerTabla(), filasComoObjetos()
     src/Config.js        obtenerConfig() (caché 60 s), configPublica() (lista blanca)
     src/Catalogo.js  src/Clientes.js  src/Correlativo.js  src/Log.js
-    src/Validacion.js  src/Calculos.js  src/Seguridad.js   (puros)
-    test/*.test.js       firma, procesar, validacion, calculos, correlativo, seguridad, datos
+    src/Validacion.js  src/Calculos.js  src/Seguridad.js  src/Formato.js  src/Estados.js   (puros)
+    src/Plantilla.js     marcadores, nombre del PDF, llenarDocumento()
+    src/Cotizaciones.js  generar, enviar, reenviar, anular (candado + estados)
+    src/Correo.js        armarCorreo() (puro) y envío con MailApp
+    src/CrearPlantilla.js  crearPlantilla(): arma el Doc de DESIGN.md §7 y guarda su ID en Config
+    test/*.test.js       firma, procesar, validacion, calculos, correlativo, seguridad, datos,
+                         formato, plantilla, cotizaciones, estados, correo
 ```
 
 ## Comandos
@@ -69,7 +74,10 @@ cotizador-pdf/
 | gas/ | `npm run push` (= `clasp push`) | Sube `src/` al proyecto de Apps Script |
 | gas/ | `clasp update-deployment <ID_DESPLIEGUE> -d "<desc>"` | Publica una versión nueva **sin cambiar la URL /exec** |
 
-Después de cada `clasp push`, el despliegue web sigue en la versión anterior hasta que corres `clasp update-deployment`.
+| editor GAS | `autorizar()` | Pide los permisos (Sheets, Docs, Drive, correo). Ejecutar tras cambiar `oauthScopes` |
+| editor GAS | `crearPlantilla()` | Crea la plantilla del PDF y escribe `PLANTILLA_DOC_ID`; no duplica si ya existe |
+
+Después de cada `clasp push`, el despliegue web sigue en la versión anterior hasta que corres `clasp update-deployment`. Usa `clasp push --force` cuando cambia `appsscript.json` (si no, pregunta y se queda esperando).
 Si el código nuevo usa un servicio de Google que todavía no está autorizado, la Web App responde HTML (el cliente lo ve como `ERROR_INTERNO`) hasta que el dueño ejecute una función en el editor y acepte los permisos.
 
 ## Despliegue de Apps Script
@@ -77,6 +85,7 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - ID del despliegue web (el que usa `APPS_SCRIPT_URL`): `<ID_DESPLIEGUE>`
 - Acceso: `executeAs: USER_DEPLOYING`, `access: ANYONE_ANONYMOUS`; la seguridad la da la firma HMAC.
 - Secreto: propiedad del script `HMAC_SECRETO`.
+- Permisos (`oauthScopes` en `appsscript.json`): `spreadsheets.currentonly` (solo la hoja vinculada), `documents` (editar la copia de la plantilla), `drive` (completo: la plantilla y la carpeta son del dueño, no del script; `drive.file` no las ve), `script.send_mail` (solo enviar, sin leer la bandeja).
 
 ## Reglas
 - **Secretos** solo en `web/.env.local`, en las variables de Vercel y en las Propiedades del script. Nunca en el repo, en el cliente, en logs ni en resúmenes. No imprimas valores de `.env.local`.
@@ -98,6 +107,14 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - Nunca usar "factura", "boleta", "comprobante" ni "garantizado"; mostrar siempre si los precios incluyen IGV.
 
 ## Estado actual
+**Fase 3: PDF y envío por correo** (2026-11-30).
+- Hecho: `cotizacion.generar`, `.enviar`, `.reenviar` y `.anular` (despliegue versión 8); plantilla creada con `crearPlantilla()` y su ID ya en Config; `oauthScopes` explícitos y `autorizar()`.
+- Verificado en vivo: PDF con 3 ítems y totales iguales a `calcularTotales`, sin marcadores visibles; copia de Docs en la papelera; Cotizaciones e Items correctos; la misma idempotencia devuelve el mismo número; enviar → ENVIADA, otra vez → `YA_ENVIADA`; reenviar sin `confirmar: true` → `DATOS_INVALIDOS`, con él → `reenvios` = 1; anular una ENVIADA → `ESTADO_INVALIDO`; anular una GENERADA → ANULADA.
+- Pruebas: gas 144, web 12.
+- Decisiones: `replaceText` inserta el valor literal (verificado: `$1` y `\` salen tal cual), así que solo se escapa el patrón; las notas van en una línea (`limpiarTexto`); una idempotencia repetida devuelve la fila tal cual (si está en ERROR → `ERROR_INTERNO`, y la web debe usar otra); el correo se envía dentro del candado y toma fecha, total y nota de IGV de la fila guardada; los PDF son privados del dueño (la vista previa solo funciona con su sesión).
+- Datos de prueba en la hoja: COT-2026-0001 (ENVIADA, 1 reenvío) y COT-2026-0002 (ANULADA), cliente "Cliente de Prueba Fase Tres". Bórralos antes de usar la app en serio (el correlativo sigue desde el mayor número que quede).
+- Pendiente para fases siguientes: login y pantallas (Fase 4+); la ruta de Next.js que genera debe pasar `tiempoMaximoMs` ≥ 30 s; el cálculo en `web/lib/` (Fase 5) debe pasar `docs/casos-calculo.json`; `cotizaciones.listar`.
+
 **Fase 2: datos y reglas de negocio** (2026-11-30).
 - Hecho: 6 hojas con `instalar()` (idempotente, ejecutada por el dueño); Config, Catalogo, Clientes, Validacion, Calculos, Correlativo, Seguridad y Log en `gas/src/`; acciones `config.obtener`, `catalogo.listar`, `clientes.buscar` y `clientes.guardar` desplegadas (versión 3); `scripts/llamar.ts` en web.
 - Verificado en vivo: catálogo solo con activos y en céntimos; DNI de 7 dígitos → `DATOS_INVALIDOS` con `campos.num_doc`; `=HYPERLINK(...)` guardado como texto; `config.obtener` sin IDs; guardar el mismo documento actualiza sin duplicar.

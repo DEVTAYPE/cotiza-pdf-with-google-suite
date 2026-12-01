@@ -85,10 +85,10 @@ En Next.js, `web/lib/cliente-apps-script.ts` también devuelve `ERROR_INTERNO` c
 | `catalogo.listar` | **Implementada** (Fase 2) |
 | `clientes.buscar` | **Implementada** (Fase 2) |
 | `clientes.guardar` | **Implementada** (Fase 2) |
-| `cotizacion.generar` | Prevista |
-| `cotizacion.enviar` | Prevista |
-| `cotizacion.reenviar` | Prevista |
-| `cotizacion.anular` | Prevista |
+| `cotizacion.generar` | **Implementada** (Fase 3) |
+| `cotizacion.enviar` | **Implementada** (Fase 3) |
+| `cotizacion.reenviar` | **Implementada** (Fase 3) |
+| `cotizacion.anular` | **Implementada** (Fase 3) |
 | `cotizaciones.listar` | Prevista |
 
 ### `ping`
@@ -102,6 +102,7 @@ En Next.js, `web/lib/cliente-apps-script.ts` también devuelve `ERROR_INTERNO` c
 - Montos en **céntimos enteros**.
 - Si una validación falla: `DATOS_INVALIDOS` con `campos` (`{ campo: motivo }`). El Log guarda solo los nombres de los campos, nunca los valores.
 - Cualquier excepción (falta una hoja, Config inválida, candado ocupado más de 10 s…): `ERROR_INTERNO` con mensaje genérico. El detalle queda en la hoja Log y en Stackdriver.
+- Errores de negocio (`NO_ENCONTRADO`, `YA_ENVIADA`, `ESTADO_INVALIDO`, `CUOTA_AGOTADA`) pueden traer un `mensaje` más preciso que el de la tabla, con el número de cotización. Se registran como `WARN`.
 
 ### `config.obtener`
 
@@ -157,6 +158,71 @@ En Next.js, `web/lib/cliente-apps-script.ts` también devuelve `ERROR_INTERNO` c
 `validarItems` (`gas/src/Validacion.js`) se usará en `cotizacion.generar`. Reglas: de 1 a 50 ítems; `codigo` opcional de hasta 30 caracteres; `descripcion` de 1 a 300; `unidad` de 1 a 20; `cantidad` número mayor que 0, hasta 3 decimales, máximo 100000; `precio_unitario` entero en céntimos de 0 a 100000000. Además, el importe de cada línea no puede pasar de 10¹² céntimos (S/ 10,000,000,000.00), para que el cálculo quede exacto. Los campos con error se nombran `items[2].cantidad`.
 
 Cálculo (`gas/src/Calculos.js`, casos en `docs/casos-calculo.json`): `importe = Math.round(cantidad × precio)`, calculado en milésimas enteras para evitar errores de coma flotante. Sin IGV incluido: `igv = Math.round(subtotal × igv% / 100)`. Con IGV incluido: `subtotal = Math.round(total × 100 / (100 + igv%))`, `igv = total − subtotal`.
+
+### Estados de una cotización
+
+```
+GENERANDO ──▶ GENERADA ──enviar──▶ ENVIADA ──reenviar──▶ ENVIADA (reenvios + 1)
+    │            └──anular──▶ ANULADA
+    └──(falla)──▶ ERROR
+```
+
+| Acción | Estado requerido | Si no |
+|---|---|---|
+| `enviar` | `GENERADA` | `ENVIADA` → `YA_ENVIADA`; otro → `ESTADO_INVALIDO` |
+| `reenviar` | `ENVIADA` | `ESTADO_INVALIDO` |
+| `anular` | `GENERADA` | `ESTADO_INVALIDO` (una enviada ya no se anula) |
+
+Reglas puras en `gas/src/Estados.js`. Enviar, reenviar y anular releen el estado bajo el candado del script, así dos clics no mandan dos correos.
+
+**Tiempos:** `generar` tarda entre 10 y 15 s (copia, Docs, PDF); `enviar` y `reenviar`, entre 3 y 9 s. Quien llame debe esperar más que los 10 s por defecto: `enviarSobre(url, sobre, { tiempoMaximoMs })` (`scripts/llamar.ts` usa 90 s para `cotizacion.*`).
+
+### `cotizacion.generar`
+
+- `datos`:
+  ```json
+  {
+    "cliente": { "tipo_doc": "DNI", "num_doc": "12345678", "nombre": "…", "correo": "…", "telefono": "…" },
+    "items": [ { "codigo": "P-001", "descripcion": "…", "unidad": "und", "cantidad": 2.5, "precio_unitario": 4590 } ],
+    "notas": "hasta 500 caracteres (opcional)",
+    "idempotencia": "<UUID v4>"
+  }
+  ```
+- Los totales que mande el cliente se ignoran: Apps Script recalcula con `calcularTotales` y la Config actual (IGV y si los precios lo incluyen).
+- Respuesta:
+  ```json
+  {
+    "numero": "COT-2026-0001", "estado": "GENERADA",
+    "subtotal": 47325, "igv": 8519, "total": 55844,
+    "pdf_id": "…", "pdf_url": "https://drive.google.com/file/d/…/view?usp=drivesdk",
+    "pdf_vista_previa_url": "https://drive.google.com/file/d/…/preview"
+  }
+  ```
+- **Idempotencia:** si ya existe una cotización con esa `idempotencia`, devuelve esa misma tal como está (puede venir `GENERANDO`, sin PDF todavía) sin crear otra. Si esa quedó en `ERROR`, responde `ERROR_INTERNO`: hay que generar con una idempotencia nueva.
+- Flujo: valida → guarda o actualiza el cliente → bajo candado revisa la idempotencia, reserva el número y escribe la fila `GENERANDO` → copia la plantilla en `CARPETA_PDF_ID` → reemplaza los marcadores (cuerpo, encabezados y pies) → una fila de tabla por ítem → PDF `COT-2026-0001 - Nombre.pdf` (sin `\/:*?"<>|`, máx. 120 caracteres) → la copia de Docs va a la papelera (siempre) → escribe Items → `GENERADA` con `pdf_id` y `pdf_url`.
+- Si algo falla después de reservar el número: la fila queda en `ERROR`, el PDF (si llegó a crearse) va a la papelera, se registra en Log y responde `ERROR_INTERNO` con el mensaje "No pudimos generar el PDF de la cotización COT-…. Inténtalo de nuevo."
+- Errores de validación (`DATOS_INVALIDOS`): `cliente.<campo>` (mismas reglas que `clientes.guardar`), `items[i].<campo>`, `notas`, `idempotencia`.
+- Plantilla: marcadores en DESIGN.md §7. `replaceText` recibe el patrón con las llaves escapadas; el valor se inserta literal (verificado: `$1` y `\` salen tal cual). Los marcadores sin valor quedan vacíos y se quitan los separadores ` · ` sueltos.
+
+### `cotizacion.enviar`
+
+- `datos`: `{ "numero": "COT-2026-0001" }` (`DATOS_INVALIDOS` con `campos.numero` si no tiene ese formato).
+- Envía con MailApp al correo del cliente, con el PDF adjunto. Asunto `Cotización COT-2026-0001 · <EMPRESA_NOMBRE>`; cuerpo en texto y HTML (DESIGN.md §6); `name` = `EMPRESA_NOMBRE`, `replyTo` = `EMPRESA_CORREO`, `CORREO_COPIA` en copia oculta si existe (acepta varios separados por coma). Fecha, total y nota de IGV salen de la fila guardada.
+- Respuesta: `{ "numero", "estado": "ENVIADA", "enviada_en": "<ISO Lima>", "correo": "<destinatario>" }`.
+- Errores: `NO_ENCONTRADO`, `YA_ENVIADA`, `ESTADO_INVALIDO`, `CUOTA_AGOTADA` (si `MailApp.getRemainingDailyQuota()` es menor que los destinatarios, o Google rechaza por límite; el estado no cambia).
+
+### `cotizacion.reenviar`
+
+- `datos`: `{ "numero": "COT-2026-0001", "confirmar": true }`. `confirmar` debe ser exactamente `true` (ni `"true"` ni `1`); si no, `DATOS_INVALIDOS` con `campos.confirmar`.
+- Solo `ENVIADA`. Reenvía el mismo correo, suma 1 a `reenvios` y guarda `ultimo_reenvio_en`.
+- Respuesta: `{ "numero", "estado": "ENVIADA", "reenvios": 1, "ultimo_reenvio_en": "<ISO Lima>", "correo" }`.
+- Errores: `NO_ENCONTRADO`, `ESTADO_INVALIDO`, `CUOTA_AGOTADA`.
+
+### `cotizacion.anular`
+
+- `datos`: `{ "numero": "COT-2026-0001" }`.
+- Solo `GENERADA` → `ANULADA`. El PDF se conserva en Drive.
+- Respuesta: `{ "numero", "estado": "ANULADA" }`. Errores: `NO_ENCONTRADO`, `ESTADO_INVALIDO`.
 
 ## Notas
 
