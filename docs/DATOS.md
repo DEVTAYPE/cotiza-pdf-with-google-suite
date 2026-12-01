@@ -1,6 +1,10 @@
 # Esquema de datos (Google Sheets)
 
-Las hojas se crean en la Fase 2. Una hoja por tabla; la fila 1 tiene los encabezados, en este orden.
+Las hojas se crean con `instalar()` (`gas/src/Hojas.js`), que se ejecuta a mano desde el editor de Apps Script. Una hoja por tabla; la fila 1 tiene los encabezados en negrita y congelados, en este orden. `instalar()` se puede ejecutar varias veces: no borra datos, solo agrega las hojas, los encabezados y las claves de Config que falten. Además fija la zona horaria de la hoja en `America/Lima` y borra "Hoja 1" solo si está totalmente vacía.
+
+El código lee las columnas por nombre de encabezado, no por posición.
+
+**Formatos:** texto (`@`) en `Config.valor`, `Clientes.num_doc`, `Clientes.telefono`, `Cotizaciones.numero` e `Items.numero_cotizacion`, para conservar los ceros a la izquierda y el `+`. Montos con `0.00`. Todo texto que se escribe pasa por `sanearCelda()` (`gas/src/Seguridad.js`).
 
 **Montos:** en el código y en la API son **enteros en céntimos** (S/ 12.50 → `1250`). En Sheets se guardan en soles con 2 decimales. La conversión se hace solo al leer y escribir la hoja.
 
@@ -34,7 +38,9 @@ Las hojas se crean en la Fase 2. Una hoja por tabla; la fila 1 tiene los encabez
 
 `codigo | descripcion | unidad | precio_unitario | activo`
 
-- `activo`: `SI` / `NO`
+- `activo`: `SI` / `NO` (solo `SI` aparece en `catalogo.listar`)
+- `unidad`: unidad de medida (`und`, `hora`, `m`, `kg`…)
+- `precio_unitario`: en soles, por ejemplo `150.50`
 
 ## Clientes
 

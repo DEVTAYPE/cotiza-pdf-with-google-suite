@@ -81,10 +81,10 @@ En Next.js, `web/lib/cliente-apps-script.ts` también devuelve `ERROR_INTERNO` c
 | Acción | Estado |
 |---|---|
 | `ping` | **Implementada** (Fase 0) |
-| `config.obtener` | Prevista |
-| `catalogo.listar` | Prevista |
-| `clientes.buscar` | Prevista |
-| `clientes.guardar` | Prevista |
+| `config.obtener` | **Implementada** (Fase 2) |
+| `catalogo.listar` | **Implementada** (Fase 2) |
+| `clientes.buscar` | **Implementada** (Fase 2) |
+| `clientes.guardar` | **Implementada** (Fase 2) |
 | `cotizacion.generar` | Prevista |
 | `cotizacion.enviar` | Prevista |
 | `cotizacion.reenviar` | Prevista |
@@ -95,6 +95,68 @@ En Next.js, `web/lib/cliente-apps-script.ts` también devuelve `ERROR_INTERNO` c
 
 - `datos`: `{}`
 - Respuesta: `{ "pong": true, "hora": "<ISO 8601 en America/Lima>" }`, p. ej. `"2026-11-30T07:30:00.123-05:00"`.
+
+### Reglas comunes (Fase 2 en adelante)
+
+- Los campos de la API usan **snake_case**, igual que las columnas de `docs/DATOS.md`.
+- Montos en **céntimos enteros**.
+- Si una validación falla: `DATOS_INVALIDOS` con `campos` (`{ campo: motivo }`). El Log guarda solo los nombres de los campos, nunca los valores.
+- Cualquier excepción (falta una hoja, Config inválida, candado ocupado más de 10 s…): `ERROR_INTERNO` con mensaje genérico. El detalle queda en la hoja Log y en Stackdriver.
+
+### `config.obtener`
+
+- `datos`: `{}`
+- Respuesta:
+  ```json
+  {
+    "empresa": { "nombre": "", "ruc": "", "direccion": "", "telefono": "", "correo": "" },
+    "moneda": "PEN", "simbolo": "S/",
+    "igv_porcentaje": 18, "precios_incluyen_igv": false, "validez_dias": 15,
+    "condiciones": "", "forma_pago": ""
+  }
+  ```
+- Usa una lista blanca: **nunca** incluye `PLANTILLA_DOC_ID`, `CARPETA_PDF_ID`, `CARPETA_RESPALDO_ID`, `CORREO_COPIA` ni `TEXTO_PRIVACIDAD`.
+- La configuración se guarda 60 s en caché (CacheService). Para ver un cambio de la hoja al instante, ejecuta `limpiarCacheConfig()` en el editor.
+- Errores: `ERROR_INTERNO` si `IGV_PORCENTAJE` no es un número de 0 a 100, si `PRECIOS_INCLUYEN_IGV` no es `SI`/`NO` o si `VALIDEZ_DIAS` no es un entero de 1 a 365. Una celda vacía toma el valor por defecto.
+
+### `catalogo.listar`
+
+- `datos`: `{}`
+- Respuesta: `{ "items": [ { "codigo": "P-001", "descripcion": "…", "unidad": "und", "precio_unitario": 700 } ] }`
+- Solo filas con `activo` = `SI` (sin distinguir mayúsculas ni espacios). `precio_unitario` en céntimos.
+- Se omiten las filas activas sin descripción o con un precio vacío, negativo o que no es número (aviso en la consola con el código).
+
+### `clientes.buscar`
+
+- `datos`: `{ "texto": "<de 2 a 100 caracteres>" }`
+- Respuesta: `{ "clientes": [ { "id", "tipo_doc", "num_doc", "nombre", "correo", "telefono" } ] }`
+- Busca en `nombre` y `num_doc` sin distinguir mayúsculas ni tildes. Devuelve como máximo 10, primero los que empiezan con el texto.
+- Errores: `DATOS_INVALIDOS` con `campos.texto` si hay menos de 2 o más de 100 caracteres.
+
+### `clientes.guardar`
+
+- `datos`: `{ "cliente": { "tipo_doc", "num_doc", "nombre", "correo", "telefono"? } }`
+- Crea o actualiza según `tipo_doc` + `num_doc`, bajo el candado del script. Al actualizar se conservan `id` y `creado_en`.
+- Respuesta: `{ "cliente": { "id", "tipo_doc", "num_doc", "nombre", "correo", "telefono", "creado_en", "actualizado_en" }, "creado": true }`. Fechas en ISO 8601, hora de Lima.
+- Normalización: se recortan y colapsan espacios; `tipo_doc` y `num_doc` en mayúsculas (`num_doc` sin espacios, salvo `OTRO`); `correo` en minúsculas; `telefono` sin espacios, guiones ni paréntesis.
+- Reglas (`DATOS_INVALIDOS` con el campo):
+
+  | Campo | Regla |
+  |---|---|
+  | `cliente` | Debe ser un objeto |
+  | `tipo_doc` | `DNI`, `RUC`, `CE` u `OTRO` |
+  | `num_doc` | Texto (no número). DNI: 8 dígitos. RUC: 11 dígitos que empiezan con 10, 15, 16, 17 o 20. CE: de 9 a 12 letras o números. OTRO: de 1 a 20 caracteres |
+  | `nombre` | De 2 a 150 caracteres |
+  | `correo` | Obligatorio, válido, hasta 254 caracteres |
+  | `telefono` | Opcional; de 6 a 15 dígitos con `+` opcional |
+
+- Todo texto se escribe saneado: si empieza con `= + - @`, una tabulación o un salto de línea, se antepone `'` y Sheets lo guarda como texto, sin ejecutarlo.
+
+### Validación de ítems (ya disponible para la Fase 5)
+
+`validarItems` (`gas/src/Validacion.js`) se usará en `cotizacion.generar`. Reglas: de 1 a 50 ítems; `codigo` opcional de hasta 30 caracteres; `descripcion` de 1 a 300; `unidad` de 1 a 20; `cantidad` número mayor que 0, hasta 3 decimales, máximo 100000; `precio_unitario` entero en céntimos de 0 a 100000000. Además, el importe de cada línea no puede pasar de 10¹² céntimos (S/ 10,000,000,000.00), para que el cálculo quede exacto. Los campos con error se nombran `items[2].cantidad`.
+
+Cálculo (`gas/src/Calculos.js`, casos en `docs/casos-calculo.json`): `importe = Math.round(cantidad × precio)`, calculado en milésimas enteras para evitar errores de coma flotante. Sin IGV incluido: `igv = Math.round(subtotal × igv% / 100)`. Con IGV incluido: `subtotal = Math.round(total × 100 / (100 + igv%))`, `igv = total − subtotal`.
 
 ## Notas
 

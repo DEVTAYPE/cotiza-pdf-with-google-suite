@@ -1,0 +1,140 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+const { validarCliente, validarItems, validarTextoBusqueda } = require('../src/Validacion.js');
+
+const clienteOk = { tipo_doc: 'DNI', num_doc: '12345678', nombre: 'Ana Pérez', correo: 'ana@correo.pe' };
+const cliente = (extra) => validarCliente({ ...clienteOk, ...extra });
+const itemOk = { descripcion: 'Instalación', unidad: 'und', cantidad: 1, precio_unitario: 1000 };
+const items = (extra, n = 1) => validarItems(Array.from({ length: n }, () => ({ ...itemOk, ...extra })));
+
+test('cliente válido se normaliza', () => {
+  const r = validarCliente({
+    tipo_doc: ' dni ', num_doc: ' 1234 5678 ', nombre: '  Ana   Pérez ', correo: ' ANA@Correo.PE ', telefono: '+51 987-654-321',
+  });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.campos, {});
+  assert.deepEqual(r.valor, {
+    tipo_doc: 'DNI', num_doc: '12345678', nombre: 'Ana Pérez', correo: 'ana@correo.pe', telefono: '+51987654321',
+  });
+});
+
+test('cliente que no es objeto', () => {
+  for (const c of [undefined, null, 'x', []]) assert.ok(validarCliente(c).campos.cliente);
+});
+
+test('tipo_doc fuera de la lista', () => {
+  assert.ok(cliente({ tipo_doc: 'PASAPORTE' }).campos.tipo_doc);
+  assert.ok(cliente({ tipo_doc: undefined }).campos.tipo_doc);
+});
+
+test('DNI: 8 dígitos', () => {
+  assert.equal(cliente({ num_doc: '1234567' }).campos.num_doc, 'El DNI debe tener 8 dígitos.');
+  assert.ok(cliente({ num_doc: '123456789' }).campos.num_doc);
+  assert.ok(cliente({ num_doc: '1234567A' }).campos.num_doc);
+  assert.ok(cliente({ num_doc: 12345678 }).campos.num_doc, 'número en vez de texto');
+  assert.ok(cliente({ num_doc: '' }).campos.num_doc);
+  assert.equal(cliente({ num_doc: '01234567' }).ok, true);
+});
+
+test('RUC: 11 dígitos con prefijo válido', () => {
+  for (const p of ['10', '15', '16', '17', '20']) assert.equal(cliente({ tipo_doc: 'RUC', num_doc: p + '123456789' }).ok, true, p);
+  assert.ok(cliente({ tipo_doc: 'RUC', num_doc: '30123456789' }).campos.num_doc);
+  assert.ok(cliente({ tipo_doc: 'RUC', num_doc: '2012345678' }).campos.num_doc);
+});
+
+test('CE: 9 a 12 alfanuméricos', () => {
+  assert.equal(cliente({ tipo_doc: 'CE', num_doc: 'abc123456' }).valor.num_doc, 'ABC123456');
+  assert.equal(cliente({ tipo_doc: 'CE', num_doc: '123456789012' }).ok, true);
+  assert.ok(cliente({ tipo_doc: 'CE', num_doc: '12345678' }).campos.num_doc);
+  assert.ok(cliente({ tipo_doc: 'CE', num_doc: '1234567890123' }).campos.num_doc);
+  assert.ok(cliente({ tipo_doc: 'CE', num_doc: '12345-6789' }).campos.num_doc);
+});
+
+test('OTRO: 1 a 20 caracteres', () => {
+  assert.equal(cliente({ tipo_doc: 'OTRO', num_doc: 'X' }).ok, true);
+  assert.equal(cliente({ tipo_doc: 'OTRO', num_doc: 'A'.repeat(20) }).ok, true);
+  assert.ok(cliente({ tipo_doc: 'OTRO', num_doc: 'A'.repeat(21) }).campos.num_doc);
+});
+
+test('nombre: 2 a 150 caracteres', () => {
+  assert.ok(cliente({ nombre: 'A' }).campos.nombre);
+  assert.ok(cliente({ nombre: '   ' }).campos.nombre);
+  assert.ok(cliente({ nombre: 'A'.repeat(151) }).campos.nombre);
+  assert.equal(cliente({ nombre: 'A'.repeat(150) }).ok, true);
+  assert.equal(cliente({ nombre: '=HYPERLINK("x")' }).ok, true, 'el saneo se hace al escribir, no aquí');
+});
+
+test('correo obligatorio y válido', () => {
+  assert.ok(cliente({ correo: '' }).campos.correo);
+  assert.ok(cliente({ correo: undefined }).campos.correo);
+  assert.ok(cliente({ correo: 'ana@' }).campos.correo);
+  assert.ok(cliente({ correo: 'ana correo@x.pe' }).campos.correo);
+  assert.ok(cliente({ correo: 'ana@x.p' }).campos.correo);
+});
+
+test('teléfono opcional de 6 a 15 dígitos con + opcional', () => {
+  assert.equal(cliente({ telefono: '' }).ok, true);
+  assert.equal(cliente({ telefono: null }).valor.telefono, '');
+  assert.equal(cliente({ telefono: '123456' }).ok, true);
+  assert.equal(cliente({ telefono: '+123456789012345' }).ok, true);
+  assert.ok(cliente({ telefono: '12345' }).campos.telefono);
+  assert.ok(cliente({ telefono: '1234567890123456' }).campos.telefono);
+  assert.ok(cliente({ telefono: '98765abc' }).campos.telefono);
+  assert.ok(cliente({ telefono: 987654321 }).campos.telefono);
+});
+
+test('ítems: de 1 a 50', () => {
+  assert.ok(validarItems([]).campos.items);
+  assert.ok(validarItems('x').campos.items);
+  assert.equal(items({}, 50).ok, true);
+  assert.ok(items({}, 51).campos.items);
+});
+
+test('ítem válido se normaliza', () => {
+  const r = validarItems([{ codigo: ' S-01 ', descripcion: '  Mano   de obra ', unidad: ' hora ', cantidad: 1.5, precio_unitario: 0 }]);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.valor, [{ codigo: 'S-01', descripcion: 'Mano de obra', unidad: 'hora', cantidad: 1.5, precio_unitario: 0 }]);
+});
+
+test('descripción y unidad', () => {
+  assert.ok(items({ descripcion: '' }).campos['items[0].descripcion']);
+  assert.ok(items({ descripcion: 'x'.repeat(301) }).campos['items[0].descripcion']);
+  assert.equal(items({ descripcion: 'x'.repeat(300) }).ok, true);
+  assert.ok(items({ unidad: '' }).campos['items[0].unidad']);
+  assert.ok(items({ unidad: 'x'.repeat(21) }).campos['items[0].unidad']);
+});
+
+test('cantidad: > 0, hasta 3 decimales, máximo 100000', () => {
+  for (const c of [0, -1, '1', NaN, Infinity]) assert.ok(items({ cantidad: c }).campos['items[0].cantidad'], String(c));
+  assert.ok(items({ cantidad: 1.0001 }).campos['items[0].cantidad']);
+  assert.ok(items({ cantidad: 100000.001 }).campos['items[0].cantidad']);
+  assert.equal(items({ cantidad: 100000, precio_unitario: 100 }).ok, true);
+  assert.equal(items({ cantidad: 0.001 }).ok, true);
+  assert.equal(items({ cantidad: 2.125 }).ok, true);
+});
+
+test('precio_unitario: entero de 0 a 100000000', () => {
+  for (const p of [-1, 10.5, '1000', 100000001, null]) assert.ok(items({ precio_unitario: p }).campos['items[0].precio_unitario'], String(p));
+  assert.equal(items({ precio_unitario: 0 }).ok, true);
+  assert.equal(items({ precio_unitario: 100000000 }).ok, true);
+});
+
+test('importe de línea con tope para cálculo exacto', () => {
+  assert.equal(items({ cantidad: 10000, precio_unitario: 100000000 }).ok, true); // S/ 10,000,000,000.00
+  assert.ok(items({ cantidad: 10000.001, precio_unitario: 100000000 }).campos['items[0].cantidad']);
+});
+
+test('campos indican la línea con error', () => {
+  const r = validarItems([itemOk, { ...itemOk, cantidad: 0 }, null]);
+  assert.deepEqual(Object.keys(r.campos).sort(), ['items[1].cantidad', 'items[2]']);
+  assert.equal(r.valor, null);
+});
+
+test('texto de búsqueda', () => {
+  assert.equal(validarTextoBusqueda('  an ').valor, 'an');
+  assert.ok(validarTextoBusqueda('a').campos.texto);
+  assert.ok(validarTextoBusqueda(' a ').campos.texto);
+  assert.ok(validarTextoBusqueda(undefined).campos.texto);
+  assert.ok(validarTextoBusqueda('x'.repeat(101)).campos.texto);
+});

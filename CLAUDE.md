@@ -26,8 +26,8 @@ cotizador-pdf/
   CLAUDE.md  README.md  DESIGN.md (fuente de verdad visual)  .gitignore
   docs/
     API.md               contrato completo (fuente de verdad)
-    DATOS.md             esquema de hojas (Fase 2)
-    casos-calculo.json   casos de cálculo (se llena en Fase 2)
+    DATOS.md             esquema de hojas y formatos
+    casos-calculo.json   15 casos de cálculo (los leen las pruebas de gas; en Fase 5, también web)
     referencias/         imágenes de referencia + ANALISIS.md
   web/                   Next.js 16 (App Router, Tailwind 4, Turbopack)
     AGENTS.md            convenciones de Next.js 16 — LEER antes de tocar web/
@@ -44,12 +44,16 @@ cotizador-pdf/
     lib/cliente-apps-script.ts   llamar(), prepararSobre(), enviarSobre()
     lib/formato.ts       formatearMoneda(), formatearFecha(), parsearMonto()
     lib/clases.ts        cx()
-    scripts/ping.ts      CLI de prueba de punta a punta
+    scripts/llamar.ts    CLI de desarrollo: llama cualquier acción firmada
     test/firma.test.ts  test/formato.test.ts
   gas/                   Apps Script (JavaScript V8, sin transpilar)
     .clasp.json (rootDir: src)  .claspignore  package.json
-    src/appsscript.json  src/Main.js  src/Firma.js  src/Respuesta.js
-    test/firma.test.js   test/procesar.test.js
+    src/appsscript.json  src/Main.js (acciones)  src/Firma.js  src/Respuesta.js
+    src/Hojas.js         ESQUEMA, instalar(), leerTabla(), filasComoObjetos()
+    src/Config.js        obtenerConfig() (caché 60 s), configPublica() (lista blanca)
+    src/Catalogo.js  src/Clientes.js  src/Correlativo.js  src/Log.js
+    src/Validacion.js  src/Calculos.js  src/Seguridad.js   (puros)
+    test/*.test.js       firma, procesar, validacion, calculos, correlativo, seguridad, datos
 ```
 
 ## Comandos
@@ -59,12 +63,14 @@ cotizador-pdf/
 | web/ | `npm run lint` | ESLint |
 | web/ | `npm run build` | Build de producción |
 | web/ | `npm test` (= `node --test`) | Pruebas de `lib/` (Node ejecuta TS nativo) |
-| web/ | `npm run ping` | Ping firmado real; `-- --alterar` (firma inválida), `-- --repetir` (mismo sobre 2 veces) |
+| web/ | `npm run llamar -- <accion> ['<json>' \| @archivo.json]` | Llama una acción real firmada. En PowerShell 5.1 usa `@archivo.json` (pierde las comillas del JSON) |
+| web/ | `npm run ping` | Atajo de `llamar ping`; `-- --alterar` (firma inválida), `-- --repetir` (mismo sobre 2 veces) |
 | gas/ | `npm test` (= `node --test`) | Pruebas con dobles de Utilities/CacheService |
 | gas/ | `npm run push` (= `clasp push`) | Sube `src/` al proyecto de Apps Script |
 | gas/ | `clasp update-deployment <ID_DESPLIEGUE> -d "<desc>"` | Publica una versión nueva **sin cambiar la URL /exec** |
 
 Después de cada `clasp push`, el despliegue web sigue en la versión anterior hasta que corres `clasp update-deployment`.
+Si el código nuevo usa un servicio de Google que todavía no está autorizado, la Web App responde HTML (el cliente lo ve como `ERROR_INTERNO`) hasta que el dueño ejecute una función en el editor y acepte los permisos.
 
 ## Despliegue de Apps Script
 - ID del script: `1YTgHNDjy6QJCMmcmMK69Mqnt03ICuW_GhczAmIpeCjTuIHEk99djYUMa`
@@ -92,6 +98,13 @@ Después de cada `clasp push`, el despliegue web sigue en la versión anterior h
 - Nunca usar "factura", "boleta", "comprobante" ni "garantizado"; mostrar siempre si los precios incluyen IGV.
 
 ## Estado actual
+**Fase 2: datos y reglas de negocio** (2026-11-30).
+- Hecho: 6 hojas con `instalar()` (idempotente, ejecutada por el dueño); Config, Catalogo, Clientes, Validacion, Calculos, Correlativo, Seguridad y Log en `gas/src/`; acciones `config.obtener`, `catalogo.listar`, `clientes.buscar` y `clientes.guardar` desplegadas (versión 3); `scripts/llamar.ts` en web.
+- Verificado en vivo: catálogo solo con activos y en céntimos; DNI de 7 dígitos → `DATOS_INVALIDOS` con `campos.num_doc`; `=HYPERLINK(...)` guardado como texto; `config.obtener` sin IDs; guardar el mismo documento actualiza sin duplicar.
+- Pruebas: gas 82, web 10.
+- Decisiones: API en snake_case; importe calculado en milésimas enteras (0.145 × 100 = 15); tope de S/ 10,000,000,000.00 por línea; `siguienteNumero(anio, alReservar)` ejecuta `alReservar` dentro del candado (la Fase 5 escribe ahí la fila GENERANDO); la hoja Log solo recibe `ERROR` y `WARN` de peticiones con firma válida.
+- Pendiente para fases siguientes: plantilla de Docs y `PLANTILLA_DOC_ID` real; acciones de cotización (Fase 5), que usarán `validarItems`, `calcularTotales` y `siguienteNumero`. El cálculo en `web/lib/` (Fase 5) debe pasar los mismos `docs/casos-calculo.json`.
+
 **Fase 1: dirección visual y sistema de diseño** (2026-11-30).
 - Hecho: `DESIGN.md` + `docs/referencias/ANALISIS.md`; tokens y fuente en `globals.css`/`layout.tsx`; 17 componentes UI, Logo, `useDictado`, `lib/formato.ts`; `/design-preview` con todos los estados y maqueta A4.
 - Dependencia nueva: `@phosphor-icons/react` (iconos). Pruebas web: 10.

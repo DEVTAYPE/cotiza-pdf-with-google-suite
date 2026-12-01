@@ -1,5 +1,6 @@
 // Punto de entrada de la Web App. Contrato completo en docs/API.md.
-// Depende de Firma.js (calcularFirma, compararSeguro) y Respuesta.js (respuestaExito, respuestaError, aSalida).
+// Depende de Firma.js (calcularFirma, compararSeguro), Respuesta.js (respuestaExito, respuestaError, aSalida),
+// Validacion.js, Config.js, Catalogo.js, Clientes.js y Log.js (registrar).
 
 var VENTANA_MS = 300000; // |ahora - ts| máximo: 5 minutos
 var NONCE_TTL_S = 600; // el nonce se recuerda 10 minutos
@@ -7,10 +8,42 @@ var ZONA_HORARIA = 'America/Lima';
 var RE_UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 var RE_FIRMA = /^[0-9a-f]{64}$/;
 
-/** Acciones conocidas: nombre → function(datos) que devuelve el objeto de datos. */
+/**
+ * Error de validación: procesar() lo convierte en DATOS_INVALIDOS con campos.
+ * @param {Object<string,string>} campos
+ */
+function errorDatos(campos) {
+  var e = new Error('DATOS_INVALIDOS');
+  e.codigo = 'DATOS_INVALIDOS';
+  e.campos = campos;
+  return e;
+}
+
+/** Devuelve el valor normalizado o lanza DATOS_INVALIDOS. */
+function exigir(validacion) {
+  if (!validacion.ok) throw errorDatos(validacion.campos);
+  return validacion.valor;
+}
+
+/**
+ * Acciones conocidas: nombre → function(datos) que devuelve el objeto de datos.
+ * Cada acción valida su entrada y lanza errorDatos(campos) si no cumple.
+ */
 var ACCIONES = {
   ping: function () {
     return { pong: true, hora: Utilities.formatDate(new Date(), ZONA_HORARIA, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX") };
+  },
+  'config.obtener': function () {
+    return configPublica(obtenerConfig());
+  },
+  'catalogo.listar': function () {
+    return listarCatalogo();
+  },
+  'clientes.buscar': function (datos) {
+    return buscarClientes(exigir(validarTextoBusqueda(datos.texto)));
+  },
+  'clientes.guardar': function (datos) {
+    return guardarCliente(exigir(validarCliente(datos.cliente)));
   }
 };
 
@@ -39,14 +72,15 @@ function entornoReal() {
   return {
     secreto: PropertiesService.getScriptProperties().getProperty('HMAC_SECRETO'),
     cache: CacheService.getScriptCache(),
-    ahora: Date.now()
+    ahora: Date.now(),
+    registrar: registrar
   };
 }
 
 /**
  * Valida en orden: firma → ventana de tiempo → nonce → acción → datos. Luego ejecuta.
  * @param {string} contenido Cuerpo crudo del POST.
- * @param {{secreto: ?string, cache: Object, ahora: number}} entorno
+ * @param {{secreto: ?string, cache: Object, ahora: number, registrar: Function}} entorno
  * @return {Object} Respuesta del contrato.
  */
 function procesar(contenido, entorno) {
@@ -94,7 +128,27 @@ function procesar(contenido, entorno) {
     return respuestaError('DATOS_INVALIDOS', null, { datos: 'Debe ser un objeto.' });
   }
 
-  return respuestaExito(ACCIONES[p.accion](p.datos));
+  return ejecutar(p.accion, p.datos, entorno);
+}
+
+/**
+ * Ejecuta la acción. Validación → DATOS_INVALIDOS (se registra solo el nombre de los campos).
+ * Cualquier otra excepción → ERROR_INTERNO genérico; el detalle va al Log y a la consola.
+ */
+function ejecutar(accion, datos, entorno) {
+  var inicio = Date.now();
+  try {
+    return respuestaExito(ACCIONES[accion](datos));
+  } catch (err) {
+    var ms = Date.now() - inicio;
+    if (err && err.codigo === 'DATOS_INVALIDOS') {
+      entorno.registrar('WARN', accion, 'DATOS_INVALIDOS', ms, 'Campos: ' + Object.keys(err.campos || {}).join(', '));
+      return respuestaError('DATOS_INVALIDOS', null, err.campos);
+    }
+    var detalle = err && err.message ? (err.name || 'Error') + ': ' + err.message : String(err);
+    entorno.registrar('ERROR', accion, 'ERROR_INTERNO', ms, detalle);
+    return respuestaError('ERROR_INTERNO');
+  }
 }
 
 function leerJson(texto) {
@@ -106,4 +160,4 @@ function leerJson(texto) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { procesar, ACCIONES, VENTANA_MS };
+if (typeof module !== 'undefined') module.exports = { procesar, ACCIONES, VENTANA_MS, errorDatos };

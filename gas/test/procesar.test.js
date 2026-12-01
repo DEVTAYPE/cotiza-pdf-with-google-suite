@@ -13,8 +13,8 @@ global.Utilities = {
   },
 };
 // En Apps Script todos los archivos comparten el ámbito global; aquí lo simulamos.
-Object.assign(global, require('../src/Firma.js'), require('../src/Respuesta.js'));
-const { procesar } = require('../src/Main.js');
+Object.assign(global, require('../src/Firma.js'), require('../src/Respuesta.js'), require('../src/Validacion.js'));
+const { procesar, ACCIONES } = require('../src/Main.js');
 
 const SECRETO = 'prueba';
 const AHORA = 1_800_000_000_000;
@@ -25,7 +25,8 @@ function cacheFalsa() {
   return { get: (k) => (m.has(k) ? m.get(k) : null), put: (k, v) => m.set(k, v) };
 }
 function entorno(extra = {}) {
-  return { secreto: SECRETO, cache: cacheFalsa(), ahora: AHORA, ...extra };
+  const registros = [];
+  return { secreto: SECRETO, cache: cacheFalsa(), ahora: AHORA, registros, registrar: (...a) => registros.push(a), ...extra };
 }
 function cuerpo(obj, secreto = SECRETO) {
   const payload = JSON.stringify(obj);
@@ -79,4 +80,61 @@ test('sin HMAC_SECRETO → ERROR_INTERNO', () => {
   } finally {
     console.error = original;
   }
+});
+
+// ---- Acciones de la Fase 2 ----
+
+let n = 0;
+const nonce = () => `11111111-2222-4333-8444-${String(++n).padStart(12, '0')}`;
+const llamar = (accion, datos, e = entorno()) => procesar(cuerpo({ accion, datos, ts: AHORA, nonce: nonce() }), e);
+
+test('acciones de la Fase 2 registradas', () => {
+  for (const a of ['config.obtener', 'catalogo.listar', 'clientes.buscar', 'clientes.guardar']) assert.equal(typeof ACCIONES[a], 'function', a);
+});
+
+test('clientes.guardar con DNI de 7 dígitos → DATOS_INVALIDOS con campos.num_doc, sin tocar la hoja', () => {
+  global.guardarCliente = () => assert.fail('no debe escribir');
+  const e = entorno();
+  const r = llamar('clientes.guardar', { cliente: { tipo_doc: 'DNI', num_doc: '1234567', nombre: 'Ana Pérez', correo: 'ana@correo.pe' } }, e);
+  assert.equal(codigo(r), 'DATOS_INVALIDOS');
+  assert.equal(r.error.campos.num_doc, 'El DNI debe tener 8 dígitos.');
+  // El Log solo guarda nombres de campos, nunca valores.
+  assert.deepEqual(e.registros[0].slice(0, 3), ['WARN', 'clientes.guardar', 'DATOS_INVALIDOS']);
+  assert.ok(!JSON.stringify(e.registros).includes('1234567'));
+  assert.ok(!JSON.stringify(e.registros).includes('Ana'));
+});
+
+test('clientes.guardar sin cliente → DATOS_INVALIDOS con campos.cliente', () => {
+  assert.ok(llamar('clientes.guardar', {}).error.campos.cliente);
+});
+
+test('clientes.guardar válido pasa el cliente normalizado', () => {
+  let recibido;
+  global.guardarCliente = (c) => { recibido = c; return { cliente: { id: 'x' }, creado: true }; };
+  const r = llamar('clientes.guardar', { cliente: { tipo_doc: 'dni', num_doc: '12345678', nombre: ' Ana ', correo: 'ANA@X.PE' } });
+  assert.equal(codigo(r), 'OK');
+  assert.deepEqual(recibido, { tipo_doc: 'DNI', num_doc: '12345678', nombre: 'Ana', correo: 'ana@x.pe', telefono: '' });
+});
+
+test('clientes.buscar con 1 carácter → DATOS_INVALIDOS con campos.texto', () => {
+  global.buscarClientes = () => assert.fail('no debe buscar');
+  assert.ok(llamar('clientes.buscar', { texto: 'a' }).error.campos.texto);
+});
+
+test('excepción en una acción → ERROR_INTERNO genérico y registro en Log', () => {
+  global.listarCatalogo = () => { throw new Error('Falta la hoja Catalogo. Ejecuta instalar().'); };
+  const e = entorno();
+  const r = llamar('catalogo.listar', {}, e);
+  assert.deepEqual(r, { ok: false, error: { codigo: 'ERROR_INTERNO', mensaje: MENSAJES.ERROR_INTERNO } });
+  assert.equal(e.registros.length, 1);
+  assert.deepEqual(e.registros[0].slice(0, 3), ['ERROR', 'catalogo.listar', 'ERROR_INTERNO']);
+  assert.match(e.registros[0][4], /Falta la hoja Catalogo/);
+});
+
+test('config.obtener devuelve la versión pública', () => {
+  global.obtenerConfig = () => ({ PLANTILLA_DOC_ID: 'secreto', MONEDA: 'PEN', IGV_PORCENTAJE: 18 });
+  global.configPublica = require('../src/Config.js').configPublica;
+  const r = llamar('config.obtener', {});
+  assert.equal(r.datos.moneda, 'PEN');
+  assert.ok(!JSON.stringify(r).includes('secreto'));
 });

@@ -1,1 +1,837 @@
-[]
+[
+  {
+    "nombre": "Sin IGV incluido, dos ítems",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 2,
+          "precio_unitario": 1000
+        },
+        {
+          "cantidad": 1,
+          "precio_unitario": 2550
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        2000,
+        2550
+      ],
+      "subtotal": 4550,
+      "igv": 819,
+      "total": 5369
+    }
+  },
+  {
+    "nombre": "Con IGV incluido, total exacto",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1,
+          "precio_unitario": 11800
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": true
+    },
+    "esperado": {
+      "importes": [
+        11800
+      ],
+      "subtotal": 10000,
+      "igv": 1800,
+      "total": 11800
+    }
+  },
+  {
+    "nombre": "Cantidades con decimales",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1999
+        },
+        {
+          "cantidad": 0.333,
+          "precio_unitario": 300
+        },
+        {
+          "cantidad": 2.125,
+          "precio_unitario": 480
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        2999,
+        100,
+        1020
+      ],
+      "subtotal": 4119,
+      "igv": 741,
+      "total": 4860
+    }
+  },
+  {
+    "nombre": "Importe terminado en .5 se redondea hacia arriba",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 0.5,
+          "precio_unitario": 1
+        },
+        {
+          "cantidad": 2.5,
+          "precio_unitario": 3
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        1,
+        8
+      ],
+      "subtotal": 9,
+      "igv": 2,
+      "total": 11
+    }
+  },
+  {
+    "nombre": "IGV terminado en .5 se redondea hacia arriba",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1,
+          "precio_unitario": 25
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        25
+      ],
+      "subtotal": 25,
+      "igv": 5,
+      "total": 30
+    }
+  },
+  {
+    "nombre": "Con IGV incluido, subtotal con redondeo",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1,
+          "precio_unitario": 1000
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": true
+    },
+    "esperado": {
+      "importes": [
+        1000
+      ],
+      "subtotal": 847,
+      "igv": 153,
+      "total": 1000
+    }
+  },
+  {
+    "nombre": "0.145 x 100 da 15 (sin error de coma flotante)",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 0.145,
+          "precio_unitario": 100
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        15
+      ],
+      "subtotal": 15,
+      "igv": 3,
+      "total": 18
+    }
+  },
+  {
+    "nombre": "Un ítem a precio 0",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 3,
+          "precio_unitario": 0
+        },
+        {
+          "cantidad": 1,
+          "precio_unitario": 5000
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        0,
+        5000
+      ],
+      "subtotal": 5000,
+      "igv": 900,
+      "total": 5900
+    }
+  },
+  {
+    "nombre": "Todo a precio 0, con IGV incluido",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1,
+          "precio_unitario": 0
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": true
+    },
+    "esperado": {
+      "importes": [
+        0
+      ],
+      "subtotal": 0,
+      "igv": 0,
+      "total": 0
+    }
+  },
+  {
+    "nombre": "IGV 0 %",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 2,
+          "precio_unitario": 1234
+        }
+      ],
+      "igv_porcentaje": 0,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        2468
+      ],
+      "subtotal": 2468,
+      "igv": 0,
+      "total": 2468
+    }
+  },
+  {
+    "nombre": "50 ítems sin IGV incluido",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 5033
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        200,
+        350,
+        500,
+        650,
+        800,
+        950,
+        1100,
+        1250,
+        1400,
+        1550,
+        1700,
+        1850,
+        2000,
+        2150,
+        2300,
+        2450,
+        2600,
+        2750,
+        2900,
+        3050,
+        3200,
+        3350,
+        3500,
+        3650,
+        3800,
+        3950,
+        4100,
+        4250,
+        4400,
+        4550,
+        4700,
+        4850,
+        5000,
+        5150,
+        5300,
+        5450,
+        5600,
+        5750,
+        5900,
+        6050,
+        6200,
+        6350,
+        6500,
+        6650,
+        6800,
+        6950,
+        7100,
+        7250,
+        7400,
+        7550
+      ],
+      "subtotal": 193750,
+      "igv": 34875,
+      "total": 228625
+    }
+  },
+  {
+    "nombre": "50 ítems con IGV incluido",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 1933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 2933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 3933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4033
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4133
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4233
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4333
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4433
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4533
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4633
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4733
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4833
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 4933
+        },
+        {
+          "cantidad": 1.5,
+          "precio_unitario": 5033
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": true
+    },
+    "esperado": {
+      "importes": [
+        200,
+        350,
+        500,
+        650,
+        800,
+        950,
+        1100,
+        1250,
+        1400,
+        1550,
+        1700,
+        1850,
+        2000,
+        2150,
+        2300,
+        2450,
+        2600,
+        2750,
+        2900,
+        3050,
+        3200,
+        3350,
+        3500,
+        3650,
+        3800,
+        3950,
+        4100,
+        4250,
+        4400,
+        4550,
+        4700,
+        4850,
+        5000,
+        5150,
+        5300,
+        5450,
+        5600,
+        5750,
+        5900,
+        6050,
+        6200,
+        6350,
+        6500,
+        6650,
+        6800,
+        6950,
+        7100,
+        7250,
+        7400,
+        7550
+      ],
+      "subtotal": 164195,
+      "igv": 29555,
+      "total": 193750
+    }
+  },
+  {
+    "nombre": "Montos grandes: 1000 x S/ 1,000,000.00",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1000,
+          "precio_unitario": 100000000
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": false
+    },
+    "esperado": {
+      "importes": [
+        100000000000
+      ],
+      "subtotal": 100000000000,
+      "igv": 18000000000,
+      "total": 118000000000
+    }
+  },
+  {
+    "nombre": "Con IGV incluido y decimales",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 0.75,
+          "precio_unitario": 1999
+        },
+        {
+          "cantidad": 3,
+          "precio_unitario": 333
+        }
+      ],
+      "igv_porcentaje": 18,
+      "precios_incluyen_igv": true
+    },
+    "esperado": {
+      "importes": [
+        1499,
+        999
+      ],
+      "subtotal": 2117,
+      "igv": 381,
+      "total": 2498
+    }
+  },
+  {
+    "nombre": "IGV 10 % incluido",
+    "entrada": {
+      "items": [
+        {
+          "cantidad": 1,
+          "precio_unitario": 1100
+        }
+      ],
+      "igv_porcentaje": 10,
+      "precios_incluyen_igv": true
+    },
+    "esperado": {
+      "importes": [
+        1100
+      ],
+      "subtotal": 1000,
+      "igv": 100,
+      "total": 1100
+    }
+  }
+]

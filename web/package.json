@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test",
-    "ping": "node --env-file=.env.local scripts/ping.ts"
+    "llamar": "node --env-file=.env.local scripts/llamar.ts",
+    "ping": "node --env-file=.env.local scripts/llamar.ts ping"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
