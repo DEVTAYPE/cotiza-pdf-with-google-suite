@@ -1,6 +1,6 @@
 // Punto de entrada de la Web App. Contrato completo en docs/API.md.
 // Depende de Firma.js (calcularFirma, compararSeguro), Respuesta.js (respuestaExito, respuestaError, aSalida),
-// Validacion.js, Config.js, Catalogo.js, Clientes.js y Log.js (registrar).
+// Validacion.js, Config.js, Catalogo.js, Clientes.js, Cotizaciones.js y Log.js (registrar).
 
 var VENTANA_MS = 300000; // |ahora - ts| máximo: 5 minutos
 var NONCE_TTL_S = 600; // el nonce se recuerda 10 minutos
@@ -16,6 +16,21 @@ function errorDatos(campos) {
   var e = new Error('DATOS_INVALIDOS');
   e.codigo = 'DATOS_INVALIDOS';
   e.campos = campos;
+  return e;
+}
+
+/**
+ * Error de negocio con un código del contrato (YA_ENVIADA, ESTADO_INVALIDO, CUOTA_AGOTADA, NO_ENCONTRADO,
+ * ERROR_INTERNO…). procesar() responde ese código con `mensaje` (o el mensaje por defecto).
+ * @param {string} codigo
+ * @param {string=} mensaje Texto para el usuario, sin datos personales.
+ * @param {boolean=} registrado true si ya se escribió en el Log (no se registra dos veces).
+ */
+function errorNegocio(codigo, mensaje, registrado) {
+  var e = new Error(mensaje || codigo);
+  e.codigo = codigo;
+  e.mensaje = mensaje || null;
+  e.registrado = registrado === true;
   return e;
 }
 
@@ -44,6 +59,9 @@ var ACCIONES = {
   },
   'clientes.guardar': function (datos) {
     return guardarCliente(exigir(validarCliente(datos.cliente)));
+  },
+  'cotizacion.generar': function (datos) {
+    return generarCotizacion(exigir(validarGenerar(datos)));
   }
 };
 
@@ -145,10 +163,33 @@ function ejecutar(accion, datos, entorno) {
       entorno.registrar('WARN', accion, 'DATOS_INVALIDOS', ms, 'Campos: ' + Object.keys(err.campos || {}).join(', '));
       return respuestaError('DATOS_INVALIDOS', null, err.campos);
     }
+    if (err && err.codigo && Object.prototype.hasOwnProperty.call(MENSAJES, err.codigo)) {
+      if (!err.registrado) {
+        var nivel = err.codigo === 'ERROR_INTERNO' ? 'ERROR' : 'WARN';
+        entorno.registrar(nivel, accion, err.codigo, ms, err.mensaje || '');
+      }
+      return respuestaError(err.codigo, err.mensaje);
+    }
     var detalle = err && err.message ? (err.name || 'Error') + ': ' + err.message : String(err);
     entorno.registrar('ERROR', accion, 'ERROR_INTERNO', ms, detalle);
     return respuestaError('ERROR_INTERNO');
   }
+}
+
+/**
+ * Ejecútala una vez desde el editor de Apps Script (después de cada cambio de permisos) para aceptar
+ * los permisos de Sheets, Docs, Drive y envío de correo. No envía correos ni modifica archivos.
+ */
+function autorizar() {
+  var cfg = obtenerConfig();
+  var resumen = {
+    hoja: SpreadsheetApp.getActiveSpreadsheet().getName() !== '',
+    plantilla: cfg.PLANTILLA_DOC_ID ? DocumentApp.openById(cfg.PLANTILLA_DOC_ID).getName() !== '' : 'falta PLANTILLA_DOC_ID',
+    carpeta: cfg.CARPETA_PDF_ID ? DriveApp.getFolderById(cfg.CARPETA_PDF_ID).getName() !== '' : 'falta CARPETA_PDF_ID',
+    correos_disponibles_hoy: MailApp.getRemainingDailyQuota()
+  };
+  Logger.log(JSON.stringify(resumen, null, 2));
+  return resumen;
 }
 
 function leerJson(texto) {
@@ -160,4 +201,4 @@ function leerJson(texto) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { procesar, ACCIONES, VENTANA_MS, errorDatos };
+if (typeof module !== 'undefined') module.exports = { procesar, ACCIONES, VENTANA_MS, RE_UUID_V4, errorDatos, errorNegocio };

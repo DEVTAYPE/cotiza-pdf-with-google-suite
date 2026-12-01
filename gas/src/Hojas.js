@@ -17,7 +17,7 @@ var ESQUEMA = {
 var COLUMNAS_TEXTO = {
   Config: ['valor'],
   Clientes: ['num_doc', 'telefono'],
-  Cotizaciones: ['numero'],
+  Cotizaciones: ['numero', 'idempotencia'],
   Items: ['numero_cotizacion']
 };
 
@@ -83,6 +83,25 @@ function indiceColumnas(encabezados) {
   return indice;
 }
 
+/**
+ * Arma una fila para escribir con setValues, poniendo cada valor en la posición real de su columna.
+ * Todo pasa por sanearCelda. Las columnas que no vienen en `registro` conservan el valor de `filaActual`.
+ * @param {Object<string,number>} indice De indiceColumnas.
+ * @param {number} ancho Cantidad de columnas de la hoja.
+ * @param {Object} registro { columna: valor }
+ * @param {Array=} filaActual Fila existente (al actualizar).
+ * @return {Array}
+ */
+function armarFila(indice, ancho, registro, filaActual) {
+  var fila = [];
+  for (var i = 0; i < ancho; i++) fila.push(filaActual && i < filaActual.length ? filaActual[i] : '');
+  Object.keys(registro).forEach(function (col) {
+    if (!(col in indice)) throw new Error('Falta la columna ' + col + '. Ejecuta instalar().');
+    fila[indice[col]] = registro[col];
+  });
+  return fila.map(sanearCelda);
+}
+
 // ---------- Acceso a Sheets ----------
 
 function libro() {
@@ -129,6 +148,16 @@ function aplicarFormatos(h, nombre, indice) {
   });
   (COLUMNAS_MONTO[nombre] || []).forEach(function (col) {
     if (col in indice) h.getRange(2, indice[col] + 1, filas, 1).setNumberFormat('0.00');
+  });
+}
+
+/** Aplica formatos de texto y monto solo a unas filas (las que se acaban de agregar). */
+function aplicarFormatosFilas(h, nombre, indice, desde, cantidad) {
+  (COLUMNAS_TEXTO[nombre] || []).forEach(function (col) {
+    if (col in indice) h.getRange(desde, indice[col] + 1, cantidad, 1).setNumberFormat('@');
+  });
+  (COLUMNAS_MONTO[nombre] || []).forEach(function (col) {
+    if (col in indice) h.getRange(desde, indice[col] + 1, cantidad, 1).setNumberFormat('0.00');
   });
 }
 
@@ -194,6 +223,6 @@ function instalar() {
 if (typeof module !== 'undefined') {
   module.exports = {
     ESQUEMA, COLUMNAS_TEXTO, COLUMNAS_MONTO, CONFIG_POR_DEFECTO,
-    encabezadosFaltantes, clavesFaltantes, indiceColumnas
+    encabezadosFaltantes, clavesFaltantes, indiceColumnas, armarFila
   };
 }

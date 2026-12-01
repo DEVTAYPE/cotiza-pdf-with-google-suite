@@ -28,9 +28,10 @@ function anioActualLima() {
 
 /**
  * Reserva el siguiente número bajo el candado del script (espera máx. 10 s).
- * Si se pasa alReservar(numero), se ejecuta dentro del candado para escribir la fila sin carreras.
+ * Si se pasa alReservar(numero, tabla), se ejecuta dentro del candado para escribir la fila sin carreras.
+ * `tabla` es la hoja Cotizaciones ya leída (leerTabla), para revisar otras columnas sin leer dos veces.
  * @param {number=} anio Por defecto, el año actual en Lima.
- * @param {function(string): *=} alReservar
+ * @param {function(string, Object): *=} alReservar
  * @return {string}
  */
 function siguienteNumero(anio, alReservar) {
@@ -47,7 +48,7 @@ function siguienteNumero(anio, alReservar) {
       }),
       a
     );
-    if (typeof alReservar === 'function') alReservar(numero);
+    if (typeof alReservar === 'function') alReservar(numero, t);
     return numero;
   } finally {
     candado.releaseLock();

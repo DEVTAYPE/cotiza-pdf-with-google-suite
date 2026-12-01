@@ -6,6 +6,9 @@ import type { Datos, Respuesta, RespuestaError, Sobre } from "./firma.ts";
 
 const TIEMPO_MAXIMO_MS = 10_000;
 
+/** Opciones de envío. `tiempoMaximoMs`: por defecto 10 s; generar un PDF puede tardar más. */
+export type OpcionesEnvio = { tiempoMaximoMs?: number };
+
 function errorInterno(mensaje: string): RespuestaError {
   return { ok: false, error: { codigo: "ERROR_INTERNO", mensaje } };
 }
@@ -25,7 +28,11 @@ export async function prepararSobre(secreto: string, accion: string, datos: Dato
 }
 
 /** Envía un sobre ya firmado. Nunca lanza: los fallos de red vuelven como ERROR_INTERNO. */
-export async function enviarSobre<T = Datos>(url: string, sobre: Sobre): Promise<Respuesta<T>> {
+export async function enviarSobre<T = Datos>(
+  url: string,
+  sobre: Sobre,
+  opciones: OpcionesEnvio = {},
+): Promise<Respuesta<T>> {
   let respuesta: Response;
   try {
     // /exec responde 302 hacia script.googleusercontent.com; fetch sigue la redirección.
@@ -35,7 +42,7 @@ export async function enviarSobre<T = Datos>(url: string, sobre: Sobre): Promise
       body: JSON.stringify(sobre),
       redirect: "follow",
       cache: "no-store",
-      signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+      signal: AbortSignal.timeout(opciones.tiempoMaximoMs ?? TIEMPO_MAXIMO_MS),
     });
   } catch (e) {
     const vencido = e instanceof Error && e.name === "TimeoutError";
@@ -64,6 +71,7 @@ export async function llamar<T = Datos>(
   secreto: string,
   accion: string,
   datos: Datos = {},
+  opciones: OpcionesEnvio = {},
 ): Promise<Respuesta<T>> {
-  return enviarSobre<T>(url, await prepararSobre(secreto, accion, datos));
+  return enviarSobre<T>(url, await prepararSobre(secreto, accion, datos), opciones);
 }

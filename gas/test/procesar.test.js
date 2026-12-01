@@ -62,7 +62,7 @@ test('mismo sobre dos veces → PETICION_REPETIDA', () => {
 });
 
 test('acción no registrada → ACCION_DESCONOCIDA', () => {
-  assert.equal(codigo(procesar(cuerpo({ ...base, accion: 'cotizacion.generar' }), entorno())), 'ACCION_DESCONOCIDA');
+  assert.equal(codigo(procesar(cuerpo({ ...base, accion: 'cotizaciones.listar' }), entorno())), 'ACCION_DESCONOCIDA');
   assert.equal(codigo(procesar(cuerpo({ ...base, accion: 'toString' }), entorno())), 'ACCION_DESCONOCIDA');
 });
 
@@ -137,4 +137,51 @@ test('config.obtener devuelve la versión pública', () => {
   const r = llamar('config.obtener', {});
   assert.equal(r.datos.moneda, 'PEN');
   assert.ok(!JSON.stringify(r).includes('secreto'));
+});
+
+// ---- Fase 3 ----
+
+const IDEM = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const datosGenerar = () => ({
+  cliente: { tipo_doc: 'DNI', num_doc: '12345678', nombre: 'Ana Pérez', correo: 'ana@correo.pe' },
+  items: [{ descripcion: 'Servicio', unidad: 'und', cantidad: 1, precio_unitario: 100 }],
+  idempotencia: IDEM,
+});
+
+test('cotizacion.generar con datos inválidos → DATOS_INVALIDOS sin generar', () => {
+  Object.assign(global, require('../src/Cotizaciones.js'), { RE_UUID_V4: require('../src/Main.js').RE_UUID_V4 });
+  global.generarCotizacion = () => assert.fail('no debe generar');
+  const e = entorno();
+  const r = llamar('cotizacion.generar', { ...datosGenerar(), idempotencia: 'x' }, e);
+  assert.equal(codigo(r), 'DATOS_INVALIDOS');
+  assert.ok(r.error.campos.idempotencia);
+  assert.ok(!JSON.stringify(e.registros).includes('Ana'));
+});
+
+test('cotizacion.generar válido pasa los datos normalizados', () => {
+  let recibido;
+  global.generarCotizacion = (v) => { recibido = v; return { numero: 'COT-2026-0001' }; };
+  const r = llamar('cotizacion.generar', { ...datosGenerar(), total: 1 });
+  assert.equal(codigo(r), 'OK');
+  assert.equal(recibido.idempotencia, IDEM);
+  assert.equal(recibido.items[0].precio_unitario, 100);
+});
+
+test('errorNegocio → su código, mensaje propio y registro WARN', () => {
+  const { errorNegocio } = require('../src/Main.js');
+  global.generarCotizacion = () => { throw errorNegocio('ESTADO_INVALIDO'); };
+  const e = entorno();
+  const r = llamar('cotizacion.generar', datosGenerar(), e);
+  assert.deepEqual(r, { ok: false, error: { codigo: 'ESTADO_INVALIDO', mensaje: MENSAJES.ESTADO_INVALIDO } });
+  assert.deepEqual(e.registros[0].slice(0, 3), ['WARN', 'cotizacion.generar', 'ESTADO_INVALIDO']);
+});
+
+test('ERROR_INTERNO con mensaje claro y ya registrado no se registra dos veces', () => {
+  const { errorNegocio } = require('../src/Main.js');
+  global.generarCotizacion = () => { throw errorNegocio('ERROR_INTERNO', 'No pudimos generar el PDF de la cotización COT-2026-0001. Inténtalo de nuevo.', true); };
+  const e = entorno();
+  const r = llamar('cotizacion.generar', datosGenerar(), e);
+  assert.equal(codigo(r), 'ERROR_INTERNO');
+  assert.match(r.error.mensaje, /COT-2026-0001/);
+  assert.equal(e.registros.length, 0);
 });

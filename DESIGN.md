@@ -222,6 +222,8 @@ Segunda excepción a la regla de hex.
 
 - Nunca usar las palabras "factura", "boleta" ni "comprobante". El documento se titula **COTIZACIÓN**.
 - Los montos llegan ya formateados ("S/ 1,250.00").
+- **Creación:** `crearPlantilla()` (`gas/src/CrearPlantilla.js`) arma este Doc y guarda su ID en Config. Por límites de DocumentApp: la seminegrita se reemplaza por negrita; la tabla de ítems tiene bordes de 0.5 pt `#DCE1E3` en todos los lados (los verticales se pueden quitar a mano en Docs); la línea divisoria es la regla horizontal de Docs; el logo se agrega a mano.
+- **Datos vacíos:** al generar, se quitan los separadores ` · ` sueltos y la línea `RUC` sin número. Ningún marcador queda visible.
 - La maqueta visual está en `/design-preview`, sección "Maqueta A4".
 
 ---

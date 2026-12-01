@@ -44,9 +44,12 @@ function leerDatos(texto: string | undefined): Datos {
   return valor as Datos;
 }
 
+// Generar el PDF o enviar el correo puede tardar más que los 10 s por defecto.
+const tiempoMaximoMs = accion.startsWith("cotizacion.") ? 90_000 : undefined;
+
 async function enviar(etiqueta: string, sobre: Sobre): Promise<boolean> {
   const inicio = performance.now();
-  const respuesta = await enviarSobre(url, sobre);
+  const respuesta = await enviarSobre(url, sobre, { tiempoMaximoMs });
   const ms = Math.round(performance.now() - inicio);
   console.log(`${etiqueta} (${ms} ms):`, JSON.stringify(respuesta, null, 2));
   return respuesta.ok;

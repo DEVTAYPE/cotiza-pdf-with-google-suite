@@ -2,8 +2,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-Object.assign(global, require('../src/Hojas.js'), require('../src/Calculos.js'));
-const { ESQUEMA, CONFIG_POR_DEFECTO, encabezadosFaltantes, clavesFaltantes, indiceColumnas } = require('../src/Hojas.js');
+Object.assign(global, require('../src/Hojas.js'), require('../src/Calculos.js'), require('../src/Seguridad.js'));
+const { ESQUEMA, CONFIG_POR_DEFECTO, encabezadosFaltantes, clavesFaltantes, indiceColumnas, armarFila } = require('../src/Hojas.js');
 const { interpretarConfig, configPublica } = require('../src/Config.js');
 const { interpretarCatalogo } = require('../src/Catalogo.js');
 const { normalizarBusqueda, filtrarClientes } = require('../src/Clientes.js');
@@ -19,6 +19,13 @@ test('encabezadosFaltantes: vacío, completo y parcial', () => {
   assert.deepEqual(encabezadosFaltantes([], ['a', 'b']), ['a', 'b']);
   assert.deepEqual(encabezadosFaltantes(['a', 'b'], ['a', 'b']), []);
   assert.deepEqual(encabezadosFaltantes(['b', ' extra '], ['a', 'b', 'c']), ['a', 'c']);
+});
+
+test('armarFila respeta el orden real de las columnas y sanea', () => {
+  const indice = indiceColumnas(['b', 'extra', 'a']);
+  assert.deepEqual(armarFila(indice, 3, { a: '=1+1', b: 5 }), [5, '', "'=1+1"]);
+  assert.deepEqual(armarFila(indice, 3, { a: 'nuevo' }, ['viejo-b', 'x', 'viejo-a']), ['viejo-b', 'x', 'nuevo']);
+  assert.throws(() => armarFila(indice, 3, { c: 1 }));
 });
 
 test('clavesFaltantes no duplica ni pisa', () => {
