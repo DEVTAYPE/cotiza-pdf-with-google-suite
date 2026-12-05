@@ -122,12 +122,16 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - Nunca usar "factura", "boleta", "comprobante" ni "garantizado"; mostrar siempre si los precios incluyen IGV.
 
 ## Estado actual
-**Fase 4: acceso, puente y deploy** (en curso, 2026-12-05).
+**Fase 4: acceso, puente y deploy** (2026-12-05).
+- **URL de producción: https://cotiza-pdf-with-google-suite.vercel.app** (repo público `DEVTAYPE/cotiza-pdf-with-google-suite`).
 - Hecho: login con contraseña (scrypt) y cookie firmada de 7 días; `proxy.ts`; `/api/login`, `/api/logout`, `/api/ping`; portada provisional; cabeceras de seguridad (CSP con `frame-ancestors 'none'` y `frame-src https://drive.google.com`) en `next.config.ts`.
-- Verificado en local (`next start`): sin sesión `/` → `/login` y `/api/ping` → 401; contraseña errónea → 401 tras ~1 s; la correcta → cookie y ping real con hora de Lima; logout → Max-Age=0; cabeceras también en 307 y 401; `.next/static` sin nombres ni valores de secretos.
-- Variables del servidor (sin valores): `APPS_SCRIPT_URL`, `APPS_SCRIPT_HMAC_SECRETO`, `APP_PASSWORD_HASH`, `SESSION_SECRETO` (≥ 32 caracteres).
+- Verificado en local (`next start` con el `.env.local` real) y en Vercel: sin sesión `/` → `/login` y `/api/ping` → 401; contraseña errónea → 401 genérico tras ≥ 800 ms; con sesión → "Sesión iniciada" y ping real con hora de Lima (~1,5 s desde Vercel); logout → `Max-Age=0` y `Secure`; Origin ajeno → 403; cabeceras también en 307 y 401; ni `.next/static` ni el JS servido contienen nombres o valores de secretos; en Vercel el 6.º login en un minuto → 429.
+- Variables del servidor (sin valores; en Vercel → Settings → Environment Variables, marcadas Sensitive): `APPS_SCRIPT_URL`, `APPS_SCRIPT_HMAC_SECRETO`, `APP_PASSWORD_HASH` (en Vercel tal cual, sin `\`), `SESSION_SECRETO` (≥ 32 caracteres). Cambiar una variable exige redesplegar (Deployments → Redeploy). Cambiar `SESSION_SECRETO` cierra todas las sesiones.
+- Firewall de Vercel (Security → Firewall → regla de rate limit): `Request Path = /api/login` y `Method = POST`; ventana fija de 60 s; 5 peticiones por IP; acción 429. La UI muestra "Demasiados intentos. Espera un minuto.".
+- **Cómo desplegar:** `git push` a `main` → Vercel compila y publica solo (Root Directory `web`, preset Next.js). Un push a otra rama genera una vista previa. Antes de subir: `npm run lint`, `npm test` y `npm run build` en web/.
 - Dependencia nueva: `server-only` (marca de Next.js para que importar `lib/servidor/` desde el cliente rompa el build). Pruebas web: 24.
-- Pendiente: deploy en Vercel (Root Directory `web`), regla de firewall (5 POST/min a `/api/login` → 429) y verificación en la URL pública.
+- Decisiones: la sesión es un token sin estado (logout borra la cookie del navegador; el token vence a los 7 días); el CSRF se frena con Origin = Host, `Content-Type: application/json` y `SameSite=Strict`; el límite de intentos lo pone el firewall de Vercel (no hay estado en el servidor).
+- Pendiente para fases siguientes: formulario de cotización (Fase 5), historial y catálogo en pantalla. La ruta que genera el PDF debe pasar `tiempoMaximoMs` ≥ 30 s.
 
 **Fase 3: PDF y envío por correo** (2026-11-30).
 - Hecho: `cotizacion.generar`, `.enviar`, `.reenviar` y `.anular` (despliegue versión 8); plantilla creada con `crearPlantilla()` y su ID ya en Config; `oauthScopes` explícitos y `autorizar()`.
@@ -152,6 +156,6 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 **Fase 0: cimientos y ping firmado.**
 - Funciona (verificado 2026-11-30): estructura del monorepo, contrato en `docs/API.md`, firma HMAC en ambos lados, acción `ping` desplegada (versión 2 del despliegue `AKfycbz-sS0L…`), pruebas en web (5) y gas (13).
 - Ping real: `ok:true` con hora de Lima en ~1,5–1,9 s; `--alterar` → `FIRMA_INVALIDA`; `--repetir` → `PETICION_REPETIDA`.
-- Configurado fuera del repo: `HMAC_SECRETO` en Propiedades del script y `web/.env.local`. Falta cargar las variables en Vercel cuando se despliegue web/.
+- Configurado fuera del repo: `HMAC_SECRETO` en Propiedades del script y `web/.env.local`. Las variables de Vercel se cargaron en la Fase 4.
 - Siguiente (Fase 1+): login con contraseña (`proxy.ts`), pantallas, hojas de cálculo (Fase 2), PDF, correo.
 - Nota: existe otro despliegue `AKfycbyDU0X…` @HEAD (el de prueba que crea Apps Script por defecto); no se usa.
