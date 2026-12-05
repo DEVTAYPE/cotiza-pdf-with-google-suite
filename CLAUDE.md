@@ -27,26 +27,39 @@ cotizador-pdf/
   docs/
     API.md               contrato completo (fuente de verdad)
     DATOS.md             esquema de hojas y formatos
-    casos-calculo.json   15 casos de cálculo (los leen las pruebas de gas; en Fase 5, también web)
+    casos-calculo.json   15 casos de cálculo (los leen las pruebas de gas y de web)
     referencias/         imágenes de referencia + ANALISIS.md
   web/                   Next.js 16 (App Router, Tailwind 4, Turbopack)
     AGENTS.md            convenciones de Next.js 16 — LEER antes de tocar web/
     .env.example         nombres de variables (sin valores)
     app/globals.css      tokens de diseño en @theme (ÚNICO archivo con hex)
     app/layout.tsx       IBM Plex Sans vía next/font, lang es-PE
-    app/page.tsx         portada provisional: estado de conexión (EstadoConexion) y BotonCerrarSesion
+    app/page.tsx         redirige a /cotizaciones/nueva
     app/login/           página de login + FormularioLogin (cliente)
-    app/api/login|logout|ping/route.ts   Route Handlers (docs/API.md, "Rutas de Next.js")
+    app/cotizaciones/layout.tsx   EncabezadoApp + ProveedorToast
+    app/cotizaciones/nueva/       page.tsx, FormularioCotizacion (cliente: carga, borrador, totales, Generar),
+                         SeccionCliente, SeccionItems, borrador.ts (localStorage con try/catch)
+    app/api/login|logout|ping|config|catalogo|clientes/route.ts   Route Handlers (docs/API.md, "Rutas de Next.js")
     proxy.ts             exige la cookie cot_sesion salvo /login, /api/login y estáticos
     app/design-preview/  página de validación del sistema (404 en producción)
     components/Logo.tsx  wordmark + símbolo (variantes encabezado y login)
-    components/ui/       Boton, Campo, CampoDinero, CampoConVoz, BotonMicrofono, Selector,
-                         Autocompletar, TablaItems, BloqueTotales, Badge, Tarjeta, Aviso,
-                         Toast, Dialogo, Skeleton, EstadoVacio, EtiquetaSeccion
+    components/EncabezadoApp.tsx  BotonCerrarSesion.tsx
+    components/ui/       Boton, Campo, CampoDinero, CampoConVoz, CampoNumeroConVoz, BotonMicrofono,
+                         useCampoVoz (micrófono + ayuda + aria-live), Selector, Autocompletar,
+                         TablaItems, BloqueTotales, Badge, Tarjeta, Aviso, Toast, Dialogo, Skeleton,
+                         EstadoVacio, EtiquetaSeccion
     hooks/useDictado.ts  dictado por voz (Web Speech API, es-PE)
+    hooks/useRecurso.ts  carga una ruta GET propia (cargando / listo / error + reintentar)
     lib/firma.ts                 firmar(), armarSobre(), tipos del contrato
     lib/cliente-apps-script.ts   llamar(), prepararSobre(), enviarSobre() (opción tiempoMaximoMs)
     lib/formato.ts       formatearMoneda(), formatearFecha(), formatearFechaHora(), parsearMonto()
+    lib/calculos.ts      calcularImporte(), calcularTotales() (copia de gas/src/Calculos.js)
+    lib/validacion.ts    validarCliente/Items/Notas/TextoBusqueda (mismas reglas que gas)
+    lib/numeros.ts       interpretarNumeroDictado(), interpretarMontoDictado() (céntimos)
+    lib/formulario.ts    estado del formulario, analizarFormulario() (errores, importes, totales,
+                         pendientes, datos listos), normalizarFormulario() (borrador)
+    lib/pedir.ts         pedirApi()/enviarJson(): fetch del navegador a /api/* (401 → /login; nunca lanza)
+    lib/tipos.ts         tipos de las respuestas de /api/*
     lib/sesion.ts        crearToken(), verificarToken() (Web Crypto; cookie de 7 días)
     lib/clases.ts        cx()
     lib/servidor/        SOLO servidor (nunca desde un componente de cliente):
@@ -54,10 +67,12 @@ cotizador-pdf/
       apps-script.ts     llamarAppsScript(): puente firmado, espera máx. 60 s ("server-only")
       acceso.ts          sesionActiva(), opcionesCookie() ("server-only")
       api.ts             prepararPost() (Origin + JSON ≤ 100 KB), responderExito/Error() (puro)
+      rutas.ts           tieneSesion(), responderDeAppsScript() ("server-only")
       contrasena.ts      crearHash(), verificarContrasena() con scrypt (node:crypto, puro)
     scripts/llamar.ts    CLI de desarrollo: llama cualquier acción firmada
     scripts/hash-password.ts  pide la contraseña oculta e imprime el hash scrypt
-    test/                firma, formato, cliente, sesion, contrasena, api
+    test/                firma, formato, cliente, sesion, contrasena, api, calculos, validacion,
+                         numeros, formulario, pedir
   gas/                   Apps Script (JavaScript V8, sin transpilar)
     .clasp.json (rootDir: src)  .claspignore  package.json
     src/appsscript.json  src/Main.js (acciones)  src/Firma.js  src/Respuesta.js

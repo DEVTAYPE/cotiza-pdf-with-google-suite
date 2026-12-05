@@ -4,7 +4,7 @@ import { useState } from "react";
 import { SignOutIcon } from "@phosphor-icons/react/ssr";
 import { Boton } from "@/components/ui/Boton";
 
-export function BotonCerrarSesion() {
+export function BotonCerrarSesion({ className }: { className?: string }) {
   const [saliendo, setSaliendo] = useState(false);
 
   async function salir() {
@@ -23,6 +23,7 @@ export function BotonCerrarSesion() {
       icono={<SignOutIcon size={20} weight="light" aria-hidden />}
       cargando={saliendo}
       onClick={salir}
+      className={className}
     >
       Cerrar sesión
     </Boton>

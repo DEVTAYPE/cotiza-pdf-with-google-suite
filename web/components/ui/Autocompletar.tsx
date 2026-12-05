@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { useId, useMemo, useState } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { EtiquetaCampo, MensajeCampo, claseControl } from "./Campo";
 import { cx } from "@/lib/clases";
 
@@ -27,6 +27,14 @@ export type AutocompletarProps<T> = {
   accionSinResultados?: ReactNode;
   maxOpciones?: number;
   icono?: ReactNode;
+  /** Contenido a la derecha dentro del campo (p. ej. el micrófono, ver useCampoVoz). */
+  sufijo?: ReactNode;
+  /** Contenido extra debajo del mensaje (p. ej. texto dictado parcial). */
+  debajo?: ReactNode;
+  /** Deja el campo vacío al elegir (catálogo: se agrega el ítem y se puede buscar otro). */
+  limpiarAlElegir?: boolean;
+  /** Ref al input, p. ej. para enfocarlo después de dictar (así se abre la lista). */
+  ref?: Ref<HTMLInputElement>;
 };
 
 const normalizar = (s: string) =>
@@ -53,13 +61,16 @@ export function Autocompletar<T>({
   accionSinResultados,
   maxOpciones = 6,
   icono,
+  sufijo,
+  debajo,
+  limpiarAlElegir = false,
+  ref,
 }: AutocompletarProps<T>) {
   const id = useId();
   const idLista = `${id}-lista`;
   const idMensaje = `${id}-mensaje`;
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(-1);
-  const entrada = useRef<HTMLInputElement>(null);
 
   const filtradas = useMemo(() => {
     const q = normalizar(texto.trim());
@@ -73,7 +84,7 @@ export function Autocompletar<T>({
 
   function elegir(opcion: T) {
     onSeleccionar(opcion);
-    onCambioTexto(obtenerTexto(opcion));
+    onCambioTexto(limpiarAlElegir ? "" : obtenerTexto(opcion));
     setAbierto(false);
     setActivo(-1);
   }
@@ -124,7 +135,7 @@ export function Autocompletar<T>({
           </span>
         )}
         <input
-          ref={entrada}
+          ref={ref}
           id={id}
           type="text"
           role="combobox"
@@ -145,8 +156,9 @@ export function Autocompletar<T>({
           onFocus={() => setAbierto(true)}
           onBlur={() => setAbierto(false)}
           onKeyDown={alPresionar}
-          className={cx(claseControl(error ? "error" : "normal"), "h-11 pr-3", icono ? "pl-10" : "pl-3")}
+          className={cx(claseControl(error ? "error" : "normal"), "h-11", sufijo ? "pr-14" : "pr-3", icono ? "pl-10" : "pl-3")}
         />
+        {sufijo && <div className="absolute inset-y-0 right-0.5 flex items-center">{sufijo}</div>}
         <div
           className={cx(
             "absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-menu",
@@ -185,6 +197,7 @@ export function Autocompletar<T>({
         </div>
       </div>
       <MensajeCampo id={idMensaje} ayuda={ayuda} error={error} />
+      {debajo}
       <p className="sr-only" aria-live="polite">
         {visible ? (filtradas.length ? `${filtradas.length} resultados. Usa las flechas para elegir.` : textoSinResultados) : ""}
       </p>

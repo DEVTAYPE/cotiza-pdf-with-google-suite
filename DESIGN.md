@@ -98,7 +98,7 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 | **EtiquetaSeccion** | 12 px, mayúsculas, tracking de 0.08em, peso 600, `text-muted`. Icono opcional de 16 px. Va encima del contenido que nombra. |
 | **Tarjeta** | `surface-elevated`, borde de 1 px `border`, radio de 12 px y padding de 16 px (24 px desde 768). Sin sombra. Encabezado opcional con EtiquetaSeccion y acciones a la derecha. |
 | Divisor | `<hr>` con borde superior `border`, 24 px de margen vertical. |
-| Encabezado de app | Alto de 56 px, fondo `surface-elevated` y borde inferior. Logo a la izquierda. A la derecha: en móvil, "Nueva" e "Historial" como botones-icono con texto; en escritorio, enlaces de texto. Al final, "Salir" (fantasma). Página actual con `aria-current="page"` y subrayado del acento. Sin menú hamburguesa (solo hay 2 destinos). |
+| Encabezado de app | Alto de 56 px, fondo `surface-elevated` y borde inferior. Logo a la izquierda. A la derecha: en móvil, "Nueva" e "Historial" como botones-icono con texto; en escritorio, enlaces de texto. Al final, "Salir" (fantasma). Página actual con `aria-current="page"` y subrayado del acento. Sin menú hamburguesa (solo hay 2 destinos). Hoy (Fase 5, sin historial) solo lleva el logo y "Cerrar sesión" (`EncabezadoApp`); bajo 640 px el botón usa 8 px de relleno lateral para que todo entre a 360 px. |
 | **Dialogo** | `<dialog>` nativo con `showModal()`. `max-w-md`, radio de 12 px, `shadow-dialog`, fondo `rgb(31 42 55 / .4)`. Título 18 px semibold, descripción en `text-muted`. Acciones a la derecha (escritorio) o apiladas a ancho completo (móvil), con la acción confirmatoria al final. Escape y "Cancelar" cierran. Si la acción es destructiva, el botón es `peligro` y nombra la acción ("Anular cotización"). |
 | **Toast** | Abajo al centro en móvil (sobre el CTA, 16 px de margen) y abajo a la derecha en escritorio. `surface-elevated`, borde, `shadow-menu`, icono del tono, texto de 14 px y botón cerrar de 44 px. Dura 5 s (los de error se quedan hasta cerrarlos). Región `aria-live="polite"` (error: `assertive`). Máximo 3. |
 | **Aviso** | En línea: fondo `*-soft`, borde de 1 px del tono al 30 %, icono de 20 px, título opcional en semibold y texto. `role="alert"` solo para errores; el resto, `role="status"`. |
@@ -130,6 +130,9 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 - Teclado: ↓/↑ mueven, Enter elige, Escape cierra (segundo Escape limpia), Tab cierra sin elegir.
 - Menú: `surface-elevated`, borde, `shadow-menu`, radio de 12 px, hasta 6 opciones visibles de 52 px de alto (título + línea secundaria: documento del cliente o precio y unidad del catálogo). Opción activa en `accent-soft`. Coincidencia sin distinguir tildes ni mayúsculas.
 - Sin resultados: "No encontramos coincidencias" + acción opcional ("Crear cliente nuevo").
+- **Con dictado:** el micrófono va dentro del campo a la derecha (`sufijo`, igual que en CampoConVoz). Al terminar de dictar, el texto reemplaza la búsqueda y el campo recibe el foco para abrir la lista.
+- **Clientes** (búsqueda en el servidor): consulta 300 ms después de dejar de escribir, desde 2 caracteres. Mientras espera, la lista dice "Buscando…"; con menos de 2, "Escribe al menos 2 letras o cifras." Línea secundaria: documento · correo. Debajo, el botón secundario **Nuevo cliente**.
+- **Catálogo:** al elegir, se agrega el ítem, el campo queda vacío (`limpiarAlElegir`) y un toast confirma "Agregamos “…”."
 
 **Botón de micrófono** (`BotonMicrofono`) y **CampoConVoz**
 - Circular de 44 px, dentro del campo a la derecha.
@@ -141,6 +144,24 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 - Región `aria-live="polite"` oculta que anuncia "Escuchando…", "Texto agregado" o el error.
 - Mientras escucha, el texto parcial se ve debajo en itálica `text-muted`. Al terminar, se agrega al valor con un espacio (o lo reemplaza si el campo estaba vacío).
 
+**Campo numérico con voz** (`CampoNumeroConVoz`: cantidad y precio)
+- Igual que el campo número (derecha, tabular) más el micrófono. Lo dictado se interpreta con `lib/numeros.ts` ("2,5", "80 soles", "S/ 80.50"); si no se entiende, el valor no cambia y el error dice "No entendimos el número. Dilo otra vez o escríbelo." El precio lleva el prefijo "S/" y, al salir, se muestra con 2 decimales.
+
+**Editor de ítems del formulario** (`app/cotizaciones/nueva/SeccionItems.tsx`)
+- Cada ítem es una tarjeta (`<fieldset>` con borde `border`, radio de 12 px, padding de 16 px y leyenda oculta "Ítem N") en todos los anchos: la tabla no deja espacio para los micrófonos en 672 px. Arriba: "ÍTEM N · código" (etiqueta de sección) y "Quitar" (44 px) a la derecha.
+- Campos: Descripción (con voz, ancho completo); bajo 640 px, Cantidad + Unidad en una fila y P. unitario a ancho completo; desde 640 px, las tres en una fila. Al pie, Importe a la derecha (18 px semibold, tabular; "—" si falta un número válido).
+- Arriba de la lista, el Autocompletar del catálogo con dictado; al pie, **Agregar línea libre** (secundario, `Plus`, ancho completo en móvil), que enfoca la descripción nueva. Máximo 50 ítems.
+- `TablaItems` queda para mostrar ítems en solo lectura (vista previa e historial).
+
+**Cliente en el formulario**
+- Tres estados: buscar (Autocompletar), elegido (bloque `surface` con nombre en semibold y documento, correo y teléfono con iconos de 16 px; botones **Editar datos** y **Cambiar cliente**) y nuevo (Tipo de documento, Número, Nombre o razón social con voz, Correo y Teléfono opcional; **Guardar cliente** y **Buscar otro cliente**).
+
+**Errores y botón Generar**
+- Los errores se calculan siempre, pero se muestran al salir del campo. **Generar PDF** (primario, 52 px, ancho completo en móvil y a la derecha en escritorio) se desactiva mientras haya errores; debajo, en `text-muted`: "Para generar, falta: elegir un cliente · revisar el ítem 2." y el botón fantasma **Mostrar qué falta**, que muestra todos los errores.
+
+**Borrador**
+- Se guarda en el navegador 500 ms después de cada cambio. Al volver, Aviso `info` arriba del formulario: "Tienes un borrador sin terminar" + "Guardado el dd/mm/aaaa, hh:mm." con **Recuperar borrador** (primario) y **Descartar** (secundario). Mientras no se elija, no se guarda encima.
+
 **Tabla de ítems** (`TablaItems`)
 - Desde 640 px: tabla con columnas N.º | Descripción | Cant. | Unidad | P. unit. | Importe | (quitar). Encabezado `surface`, 12 px en mayúsculas. Números a la derecha con cifras tabulares. Filas de 52 px con divisores.
 - Bajo 640 px: cada ítem es una tarjeta con descripción arriba, Cant. + Unidad + P. unit. en una fila e importe destacado a la derecha. Botón "Quitar" de 44 px.
@@ -149,6 +170,7 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 **Bloque de totales** (`BloqueTotales`)
 - Alineado a la derecha (escritorio) o a ancho completo (móvil), en `surface`.
 - Filas: Subtotal y IGV (18 %) en 16 px `text-muted`; divisor; **Total** en 36 px semibold `text`, tabular.
+- Con montos muy grandes, el total baja de línea (alineado a la derecha) en vez de desbordar.
 - La **nota de IGV siempre visible** debajo: "Los precios no incluyen IGV; se suma el 18 %." o "Los precios ya incluyen IGV (18 %).", según la configuración.
 
 ---
@@ -249,6 +271,7 @@ Segunda excepción a la regla de hex.
 | Alerta / error | `WarningIcon` / `WarningCircleIcon` |
 | Cerrar sesión | `SignOutIcon` |
 | Agregar / quitar / corregir | `PlusIcon` / `TrashIcon` / `PencilSimpleIcon` |
+| Ítems / notas (etiquetas de sección) | `ListBulletsIcon` / `NotePencilIcon` |
 | Cerrar / listo / éxito / info | `XIcon` / `CheckIcon` / `CheckCircleIcon` / `InfoIcon` |
 | Cargando / generando | `SpinnerGapIcon` / `HourglassMediumIcon` |
 | Ver / ocultar contraseña | `EyeIcon` / `EyeSlashIcon` |
@@ -287,7 +310,8 @@ Segunda excepción a la regla de hex.
 | Cuota de correo | "Llegamos al límite diario de correos de Google. Podrás enviar de nuevo mañana; el PDF ya está guardado." |
 | Dictado | "Escuchando… habla con normalidad." · "No escuchamos nada. Toca el micrófono e inténtalo otra vez." · "Activa el permiso del micrófono en tu navegador." · "Usa el micrófono de tu teclado para dictar." |
 | Login | Título "Ingresa tu contraseña" · ayuda "Este cotizador es privado." · botón **Entrar** ("Entrando…") · "Escribe tu contraseña." · "Contraseña incorrecta. Intenta de nuevo." · demasiados intentos (429): "Demasiados intentos. Espera un minuto." |
-| Portada provisional (Fase 4) | "Sesión iniciada" · tarjeta "Conexión con Google": badge **Conectado** + "Hora de Lima: dd/mm/aaaa, hh:mm", o aviso "Sin conexión" + **Reintentar** · **Cerrar sesión** (fantasma, en el encabezado) |
+| Portada | `/` lleva directo a "Nueva cotización" (la portada provisional de la Fase 4 ya no existe). **Cerrar sesión** (fantasma) en el encabezado |
+| Formulario | Título "Nueva cotización" · "Elige el cliente, agrega los ítems y genera el PDF." · "Aún no agregaste ítems. Búscalos en el catálogo o agrega una línea libre." · "Escribe un número, por ejemplo 2.5." · "Para generar, falta: …" · **Mostrar qué falta** · "Guardamos a {nombre} en tus clientes." · "Recuperamos tu borrador." |
 
 Reglas: tratar de "tú"; frases cortas; verbos concretos en los botones; sin tecnicismos ("no pudimos conectar", no "error 500"). Nunca "factura", "comprobante" ni "garantizado".
 

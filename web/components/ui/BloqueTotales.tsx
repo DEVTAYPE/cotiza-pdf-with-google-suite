@@ -30,9 +30,10 @@ export function BloqueTotales({ subtotal, igv, total, igvPorcentaje, preciosIncl
           <dt className="text-text-muted">IGV ({igvPorcentaje}&nbsp;%)</dt>
           <dd className="text-text tabular-nums">{formatearMoneda(igv)}</dd>
         </div>
-        <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-border pt-3">
+        {/* flex-wrap: con montos muy grandes, el total baja de línea en vez de desbordar a 360 px. */}
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-border pt-3">
           <dt className="text-lg font-semibold text-text">Total</dt>
-          <dd className="text-3xl font-semibold text-text tabular-nums sm:text-4xl" data-monto>
+          <dd className="ml-auto text-3xl font-semibold text-text tabular-nums sm:text-4xl" data-monto>
             {formatearMoneda(total)}
           </dd>
         </div>

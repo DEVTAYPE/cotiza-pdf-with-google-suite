@@ -233,6 +233,10 @@ Mismo formato de respuesta (`{ ok, datos }` / `{ ok:false, error }`), pero con e
 | `POST /api/login` | No | `{ contrasena }` (1 a 200 caracteres). Correcta → 200 y cookie `cot_sesion` (HttpOnly, SameSite=Strict, Path=/, 7 días, Secure en producción). Incorrecta → espera 800 ms y 401 `NO_AUTORIZADO`. El firewall de Vercel corta con 429 desde el sexto intento por minuto. |
 | `POST /api/logout` | Sí | Borra la cookie (Max-Age=0). |
 | `GET /api/ping` | Sí | Llama a `ping` → `{ hora }`. |
+| `GET /api/config` | Sí | `config.obtener`. Verifica que `igv_porcentaje` sea un número de 0 a 100 y `precios_incluyen_igv` un booleano (si no, 502). |
+| `GET /api/catalogo` | Sí | `catalogo.listar` → `{ items }`; descarta filas con forma inválida. |
+| `GET /api/clientes?q=` | Sí | `q` de 2 a 100 caracteres (si no, 400 con `campos.texto`) → `clientes.buscar` → `{ clientes }`. |
+| `POST /api/clientes` | Sí | `{ cliente }` validado con `lib/validacion.ts` (400 con `campos` sin prefijo, como `clientes.guardar`) → `clientes.guardar` → `{ cliente, creado }`. |
 
 - `proxy.ts` exige la sesión en todo salvo `/login`, `/api/login` y los estáticos: sin ella, las páginas redirigen a `/login` y `/api/*` responde 401. Cada Route Handler vuelve a verificarla.
 - Todo POST exige `Origin` del mismo host (si no, 403 `ORIGEN_INVALIDO`) y cuerpo `application/json` de hasta 100 KB (si no, 400 `DATOS_INVALIDOS` o 413 `CUERPO_DEMASIADO_GRANDE`).

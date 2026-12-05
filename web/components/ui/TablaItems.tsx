@@ -5,6 +5,7 @@ import { PlusIcon, TrashIcon } from "@phosphor-icons/react/ssr";
 import { Boton } from "./Boton";
 import { claseControl } from "./Campo";
 import { cx } from "@/lib/clases";
+import { calcularImporte } from "@/lib/calculos";
 import { formatearMoneda, formatearMontoEditable, parsearMonto } from "@/lib/formato";
 
 export type ItemCotizacion = {
@@ -26,8 +27,8 @@ export type TablaItemsProps = {
   soloLectura?: boolean;
 };
 
-/** Importe de presentación. El cálculo oficial vivirá en lib/ (Fase 2). */
-const importe = (i: ItemCotizacion) => Math.round(i.cantidad * i.precioUnitario);
+/** Importe con la misma regla que Apps Script (lib/calculos.ts). */
+const importe = (i: ItemCotizacion) => calcularImporte(i.cantidad, i.precioUnitario);
 
 const formatearCantidad = (n: number) =>
   new Intl.NumberFormat("es-PE", { maximumFractionDigits: 2 }).format(n);
@@ -89,7 +90,7 @@ function EntradaTexto({ valor, onCambio, etiqueta, className }: { valor: string;
   );
 }
 
-function BotonQuitar({ onClick, linea }: { onClick: () => void; linea: number }) {
+export function BotonQuitar({ onClick, linea }: { onClick: () => void; linea: number }) {
   return (
     <button
       type="button"
