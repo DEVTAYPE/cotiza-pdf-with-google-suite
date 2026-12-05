@@ -27,3 +27,22 @@ export type ClienteGuardado = {
 export type RespuestaApi<T> =
   | { ok: true; datos: T }
   | { ok: false; error: { codigo: string; mensaje: string; campos?: Record<string, string> } };
+
+export type EstadoCotizacion = "GENERANDO" | "GENERADA" | "ENVIADA" | "ANULADA" | "ERROR";
+
+/** POST /api/cotizaciones. Mientras está GENERANDO, las URL vienen vacías. */
+export type CotizacionGenerada = {
+  numero: string;
+  estado: EstadoCotizacion;
+  subtotal: number;
+  igv: number;
+  total: number;
+  pdf_url: string;
+  pdf_vista_previa_url: string;
+};
+
+/** POST /api/cotizaciones/[numero]/enviar */
+export type EnvioCotizacion = { numero: string; estado: "ENVIADA"; enviada_en: string; correo: string };
+
+/** POST /api/cotizaciones/[numero]/anular */
+export type AnulacionCotizacion = { numero: string; estado: "ANULADA" };

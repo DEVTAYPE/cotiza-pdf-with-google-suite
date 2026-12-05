@@ -11,6 +11,8 @@ export function tieneSesion(request: NextRequest): Promise<boolean> {
   return sesionActiva(request.cookies.get(NOMBRE_COOKIE_SESION)?.value);
 }
 
+export const MENSAJE_TIEMPO_AGOTADO = "Google tardó demasiado. Revisa la hoja antes de reintentar.";
+
 export const respuestaInesperada = (accion: string) => {
   console.error(`[apps-script] ${accion} respondió con un formato inesperado`);
   return responderError("ERROR_INTERNO", "El servidor respondió algo inesperado. Inténtalo de nuevo en unos minutos.", 502);
@@ -22,6 +24,9 @@ export const respuestaInesperada = (accion: string) => {
  */
 export function responderDeAppsScript<T, R>(accion: string, respuesta: Respuesta<T>, transformar: (datos: T) => R | null): Response {
   if (!respuesta.ok) {
+    // Sin respuesta de Apps Script la acción pudo ejecutarse: códigos propios para que la web no la dé por fallida.
+    if (respuesta.falla === "tiempo") return responderError("TIEMPO_AGOTADO", MENSAJE_TIEMPO_AGOTADO, 504);
+    if (respuesta.falla) return responderError("SIN_RESPUESTA", respuesta.error.mensaje, 502);
     const { codigo, mensaje, campos } = respuesta.error;
     return responderError(codigo, mensaje, estadoParaCodigo(codigo), campos);
   }

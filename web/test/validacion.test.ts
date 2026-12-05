@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validarCliente, validarItems, validarNotas, validarTextoBusqueda } from "../lib/validacion.ts";
+import { validarCliente, validarGenerar, validarItems, validarNotas, validarNumeroCotizacion, validarTextoBusqueda } from "../lib/validacion.ts";
 
 // Espejo de gas/test/validacion.test.js: las reglas deben coincidir con Apps Script.
 const clienteOk = { tipo_doc: "DNI", num_doc: "12345678", nombre: "Ana Pérez", correo: "ana@correo.pe" };
@@ -147,4 +147,31 @@ test("texto de búsqueda", () => {
   assert.ok(validarTextoBusqueda(" a ").campos.texto);
   assert.ok(validarTextoBusqueda(undefined).campos.texto);
   assert.ok(validarTextoBusqueda("x".repeat(101)).campos.texto);
+});
+
+test("validarGenerar nombra los campos como Apps Script", () => {
+  const ok = validarGenerar({
+    cliente: clienteOk,
+    items: [itemOk],
+    notas: " Hola ",
+    idempotencia: "3F2B8C1A-1D2E-4F3A-9B8C-7D6E5F4A3B2C",
+    total: 999,
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.valor?.idempotencia, "3f2b8c1a-1d2e-4f3a-9b8c-7d6e5f4a3b2c");
+  assert.equal(ok.valor?.notas, "Hola");
+  assert.equal("total" in (ok.valor ?? {}), false);
+
+  const mal = validarGenerar({ cliente: { ...clienteOk, num_doc: "1" }, items: [{ ...itemOk, cantidad: 0 }], notas: "x".repeat(501), idempotencia: "no-uuid" });
+  assert.deepEqual(Object.keys(mal.campos).sort(), ["cliente.num_doc", "idempotencia", "items[0].cantidad", "notas"]);
+  assert.deepEqual(Object.keys(validarGenerar(null).campos).sort(), ["cliente", "idempotencia", "items"]);
+  // UUID v1 (no v4): rechazado, como en Apps Script.
+  assert.ok(validarGenerar({ cliente: clienteOk, items: [itemOk], idempotencia: "3f2b8c1a-1d2e-1f3a-9b8c-7d6e5f4a3b2c" }).campos.idempotencia);
+});
+
+test("validarNumeroCotizacion", () => {
+  assert.equal(validarNumeroCotizacion(" cot-2026-0001 ").valor, "COT-2026-0001");
+  for (const n of ["COT-2026-1", "COT-26-0001", "2026-0001", "COT-2026-0001/../x", "", 5, undefined]) {
+    assert.ok(validarNumeroCotizacion(n).campos.numero, String(n));
+  }
 });

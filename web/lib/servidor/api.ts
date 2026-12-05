@@ -5,7 +5,14 @@
 import type { CodigoError, Datos } from "../firma.ts";
 
 /** Códigos del contrato más los propios de la capa web. */
-export type CodigoErrorWeb = CodigoError | "NO_AUTORIZADO" | "ORIGEN_INVALIDO" | "CUERPO_DEMASIADO_GRANDE";
+export type CodigoErrorWeb =
+  | CodigoError
+  | "NO_AUTORIZADO"
+  | "ORIGEN_INVALIDO"
+  | "CUERPO_DEMASIADO_GRANDE"
+  // Apps Script no respondió a tiempo (504) o no se pudo leer su respuesta (502). La acción pudo ejecutarse.
+  | "TIEMPO_AGOTADO"
+  | "SIN_RESPUESTA";
 
 export const TAMANO_MAXIMO_CUERPO = 100 * 1024;
 
@@ -42,6 +49,8 @@ export function estadoParaCodigo(codigo: CodigoErrorWeb): number {
       return 409;
     case "CUOTA_AGOTADA":
       return 429;
+    case "TIEMPO_AGOTADO":
+      return 504;
     default:
       return 502;
   }

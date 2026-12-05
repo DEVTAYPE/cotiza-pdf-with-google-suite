@@ -26,6 +26,7 @@ test("tiempoMaximoMs corto: ERROR_INTERNO por demora", async () => {
     assert.equal(r.ok, false);
     assert.equal(!r.ok && r.error.codigo, "ERROR_INTERNO");
     assert.match(!r.ok ? r.error.mensaje : "", /tardó demasiado/);
+    assert.equal(!r.ok && r.falla, "tiempo");
   } finally {
     await s.cerrar();
   }
@@ -37,5 +38,21 @@ test("tiempoMaximoMs suficiente: devuelve la respuesta", async () => {
     assert.deepEqual(await enviarSobre(s.url, sobre, { tiempoMaximoMs: 2000 }), { ok: true, datos: { pong: true } });
   } finally {
     await s.cerrar();
+  }
+});
+
+test("sin servidor: falla de red; cuerpo que no es JSON: falla de respuesta", async () => {
+  const r1 = await enviarSobre("http://127.0.0.1:1/", sobre, { tiempoMaximoMs: 2000 });
+  assert.equal(!r1.ok && r1.falla, "red");
+
+  const s = createServer((_req, res) => res.end("<html>Autoriza la app</html>"));
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  try {
+    const { port } = s.address() as AddressInfo;
+    const r2 = await enviarSobre(`http://127.0.0.1:${port}/`, sobre, { tiempoMaximoMs: 2000 });
+    assert.equal(!r2.ok && r2.error.codigo, "ERROR_INTERNO");
+    assert.equal(!r2.ok && r2.falla, "respuesta");
+  } finally {
+    await new Promise((r) => s.close(r));
   }
 });

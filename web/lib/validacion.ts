@@ -176,3 +176,42 @@ export function validarTextoBusqueda(texto: unknown): Resultado<string> {
   if (!largoEntre(t, 2, 100)) return fallo({ texto: "Escribe al menos 2 caracteres para buscar." });
   return resultado({}, t);
 }
+
+// --- Cotizaciones (mismas reglas que validarGenerar y validarNumero en gas/src/Cotizaciones.js) ---
+
+export const RE_UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const RE_NUMERO_COTIZACION = /^COT-\d{4}-\d{4}$/;
+
+export type DatosGenerar = { cliente: Cliente; items: Item[]; notas: string; idempotencia: string };
+
+/**
+ * Datos de cotizacion.generar. Campos con error como en Apps Script: "cliente.num_doc", "items[0].cantidad",
+ * "notas", "idempotencia". Los totales que lleguen se ignoran (Apps Script recalcula).
+ */
+export function validarGenerar(datos: unknown): Resultado<DatosGenerar> {
+  const d = esObjeto(datos) ? datos : {};
+  const campos: Campos = {};
+
+  const rc = validarCliente(d.cliente);
+  for (const [k, m] of Object.entries(rc.campos)) campos[k === "cliente" ? k : `cliente.${k}`] = m;
+
+  const ri = validarItems(d.items);
+  Object.assign(campos, ri.campos);
+
+  const rn = validarNotas(d.notas);
+  Object.assign(campos, rn.campos);
+
+  const idem = d.idempotencia;
+  const idemOk = typeof idem === "string" && RE_UUID_V4.test(idem);
+  if (!idemOk) campos.idempotencia = "Falta el identificador de la solicitud.";
+
+  if (!rc.ok || !ri.ok || !rn.ok || !idemOk) return fallo(campos);
+  return resultado(campos, { cliente: rc.valor, items: ri.valor, notas: rn.valor, idempotencia: idem.toLowerCase() });
+}
+
+/** Número con formato COT-AAAA-NNNN (se acepta en minúsculas y con espacios alrededor). */
+export function validarNumeroCotizacion(numero: unknown): Resultado<string> {
+  const n = typeof numero === "string" ? numero.trim().toUpperCase() : "";
+  if (!RE_NUMERO_COTIZACION.test(n)) return fallo({ numero: "El número debe tener el formato COT-2026-0001." });
+  return resultado({}, n);
+}

@@ -162,6 +162,12 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 **Borrador**
 - Se guarda en el navegador 500 ms después de cada cambio. Al volver, Aviso `info` arriba del formulario: "Tienes un borrador sin terminar" + "Guardado el dd/mm/aaaa, hh:mm." con **Recuperar borrador** (primario) y **Descartar** (secundario). Mientras no se elija, no se guarda encima.
 
+**Vista previa** (`app/cotizaciones/nueva/VistaPrevia.tsx`)
+- Tarjeta de resumen: número (18 px semibold, tabular) + badge de estado, cliente y correo, y `BloqueTotales` con los totales que devolvió Apps Script. Si no coinciden con los del formulario, Aviso de advertencia.
+- PDF: etiqueta de sección "PDF" con el enlace **Abrir PDF en Drive** (fantasma, `FilePdf`, pestaña nueva) y un iframe de ancho completo, alto `70vh` con mínimo de 480 px, borde `border` y radio de 12 px.
+- Acciones: **Enviar a {correo}** (primario, 52 px; el correo se corta con "…" si no entra), **Corregir** (secundario) y **Descartar** (fantasma). En móvil, apiladas a ancho completo con Enviar arriba; en escritorio, Enviar a la derecha y Descartar a la izquierda. Las tres piden confirmación (Corregir y Descartar con botón `peligro`, porque anulan el número).
+- Mientras una acción está en curso, todas quedan desactivadas y la del diálogo muestra el spinner.
+
 **Tabla de ítems** (`TablaItems`)
 - Desde 640 px: tabla con columnas N.º | Descripción | Cant. | Unidad | P. unit. | Importe | (quitar). Encabezado `surface`, 12 px en mayúsculas. Números a la derecha con cifras tabulares. Filas de 52 px con divisores.
 - Bajo 640 px: cada ítem es una tarjeta con descripción arriba, Cant. + Unidad + P. unit. en una fila e importe destacado a la derecha. Botón "Quitar" de 44 px.
@@ -298,8 +304,12 @@ Segunda excepción a la regla de hex.
 | Contexto | Texto |
 |---|---|
 | Botón principal del formulario | **Generar PDF** |
-| Vista previa | **Enviar** · **Corregir** · **Descartar** |
-| Éxito al enviar | "Listo. Enviamos la cotización COT-2026-0012 a cliente@correo.com." |
+| Generando | Botón en estado cargando "Generando el PDF…" + debajo "Generando el PDF… puede tardar unos segundos." (el formulario queda bloqueado) |
+| Vista previa | Título "Revisa y envía" · **Enviar a {correo}** · **Corregir** · **Descartar** · "Abrir PDF en Drive" · "Si no ves el PDF, ábrelo en Drive. La vista previa necesita tu sesión de Google en este navegador." |
+| Confirmar enviar | "¿Enviar la cotización?" + "Enviaremos la cotización COT-2026-0012 con el PDF adjunto a {correo}." → **Enviar** / **Cancelar** |
+| Confirmar corregir | "¿Corregir la cotización?" + "Anularemos la cotización COT-2026-0012 (seguirá en tu historial) y volverás al formulario con los mismos datos. Al generar de nuevo tendrá otro número." → **Anular y corregir** (peligro) / **Cancelar** |
+| Éxito al enviar | Título "Cotización enviada" · "Listo. Enviamos la cotización COT-2026-0012 a cliente@correo.com." · "El PDF también quedó guardado en tu Drive." → **Nueva cotización** |
+| Errores de cotización (`lib/errores.ts`) | Ya enviada: "Esta cotización ya fue enviada." · Tiempo agotado: "Google tardó demasiado. Revisa la hoja antes de reintentar." · Genérico: "Algo salió mal. Inténtalo de nuevo en unos minutos." |
 | Confirmar anular | "¿Anular la cotización COT-2026-0012? Seguirá en tu historial, pero ya no podrás enviarla." → **Anular cotización** / **Cancelar** |
 | Confirmar descartar | "¿Descartar esta cotización? Se perderán los cambios." → **Descartar** / **Seguir editando** |
 | Error de campo | "Escribe un correo válido, por ejemplo nombre@correo.com." |
@@ -307,7 +317,7 @@ Segunda excepción a la regla de hex.
 | Historial vacío | "Aún no tienes cotizaciones. Crea la primera en menos de un minuto." → **Nueva cotización** |
 | Sin resultados | "No encontramos cotizaciones con esa búsqueda." |
 | Error de conexión | "No pudimos conectar. Revisa tu internet e inténtalo de nuevo." → **Reintentar** |
-| Cuota de correo | "Llegamos al límite diario de correos de Google. Podrás enviar de nuevo mañana; el PDF ya está guardado." |
+| Cuota de correo | "Llegaste al límite diario de correos de Gmail. La cotización quedó guardada; envíala mañana." |
 | Dictado | "Escuchando… habla con normalidad." · "No escuchamos nada. Toca el micrófono e inténtalo otra vez." · "Activa el permiso del micrófono en tu navegador." · "Usa el micrófono de tu teclado para dictar." |
 | Login | Título "Ingresa tu contraseña" · ayuda "Este cotizador es privado." · botón **Entrar** ("Entrando…") · "Escribe tu contraseña." · "Contraseña incorrecta. Intenta de nuevo." · demasiados intentos (429): "Demasiados intentos. Espera un minuto." |
 | Portada | `/` lleva directo a "Nueva cotización" (la portada provisional de la Fase 4 ya no existe). **Cerrar sesión** (fantasma) en el encabezado |

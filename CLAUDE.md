@@ -37,9 +37,12 @@ cotizador-pdf/
     app/page.tsx         redirige a /cotizaciones/nueva
     app/login/           página de login + FormularioLogin (cliente)
     app/cotizaciones/layout.tsx   EncabezadoApp + ProveedorToast
-    app/cotizaciones/nueva/       page.tsx, FormularioCotizacion (cliente: carga, borrador, totales, Generar),
-                         SeccionCliente, SeccionItems, borrador.ts (localStorage con try/catch)
+    app/cotizaciones/nueva/       page.tsx, FormularioCotizacion (fases editar → vista → enviada; carga,
+                         borrador, totales, generar con idempotencia), SeccionCliente, SeccionItems,
+                         VistaPrevia (iframe + enviar/corregir/descartar), CotizacionEnviada,
+                         borrador.ts (localStorage con try/catch)
     app/api/login|logout|ping|config|catalogo|clientes/route.ts   Route Handlers (docs/API.md, "Rutas de Next.js")
+    app/api/cotizaciones/route.ts (generar) y [numero]/enviar|anular/route.ts  (maxDuration 60)
     proxy.ts             exige la cookie cot_sesion salvo /login, /api/login y estáticos
     app/design-preview/  página de validación del sistema (404 en producción)
     components/Logo.tsx  wordmark + símbolo (variantes encabezado y login)
@@ -54,11 +57,12 @@ cotizador-pdf/
     lib/cliente-apps-script.ts   llamar(), prepararSobre(), enviarSobre() (opción tiempoMaximoMs)
     lib/formato.ts       formatearMoneda(), formatearFecha(), formatearFechaHora(), parsearMonto()
     lib/calculos.ts      calcularImporte(), calcularTotales() (copia de gas/src/Calculos.js)
-    lib/validacion.ts    validarCliente/Items/Notas/TextoBusqueda (mismas reglas que gas)
+    lib/validacion.ts    validarCliente/Items/Notas/TextoBusqueda/Generar/NumeroCotizacion (mismas reglas que gas)
     lib/numeros.ts       interpretarNumeroDictado(), interpretarMontoDictado() (céntimos)
     lib/formulario.ts    estado del formulario, analizarFormulario() (errores, importes, totales,
                          pendientes, datos listos), normalizarFormulario() (borrador)
     lib/pedir.ts         pedirApi()/enviarJson(): fetch del navegador a /api/* (401 → /login; nunca lanza)
+    lib/errores.ts       mensajeError() por código, debeCambiarClave(), nuevaClaveIdempotencia()
     lib/tipos.ts         tipos de las respuestas de /api/*
     lib/sesion.ts        crearToken(), verificarToken() (Web Crypto; cookie de 7 días)
     lib/clases.ts        cx()
@@ -72,7 +76,7 @@ cotizador-pdf/
     scripts/llamar.ts    CLI de desarrollo: llama cualquier acción firmada
     scripts/hash-password.ts  pide la contraseña oculta e imprime el hash scrypt
     test/                firma, formato, cliente, sesion, contrasena, api, calculos, validacion,
-                         numeros, formulario, pedir
+                         numeros, formulario, pedir, errores
   gas/                   Apps Script (JavaScript V8, sin transpilar)
     .clasp.json (rootDir: src)  .claspignore  package.json
     src/appsscript.json  src/Main.js (acciones)  src/Firma.js  src/Respuesta.js
@@ -137,6 +141,15 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - Nunca usar "factura", "boleta", "comprobante" ni "garantizado"; mostrar siempre si los precios incluyen IGV.
 
 ## Estado actual
+**Fase 5: crear una cotización de punta a punta** (2026-12-05).
+- Hecho: pantalla `/cotizaciones/nueva` (`/` redirige ahí) con cliente (buscar, elegir, editar, crear y guardar), ítems del catálogo o libres, notas, dictado en todos los campos de texto y números, totales en vivo con `lib/calculos.ts` y borrador en localStorage; generar con vista previa (iframe de Drive), enviar con confirmación, corregir (anula y vuelve con los mismos datos) y descartar (anula y vacía), y pantalla de éxito. Rutas `GET /api/config`, `/api/catalogo`, `/api/clientes?q=`, `POST /api/clientes`, `/api/cotizaciones`, `/api/cotizaciones/[numero]/enviar|anular`.
+- Verificado en vivo (build de producción local contra Apps Script real): 3 ítems (uno del catálogo con cantidad 2.5) → totales de la web = los de `generar` (14632 / 2634 / 17266); generar en ~11–12 s; la misma clave devuelve el mismo número; corregir deja la anterior en ANULADA y genera un número nuevo; dos "enviar" simultáneos → uno ENVIADA y otro `YA_ENVIADA` (un solo correo); anular una ENVIADA → `ESTADO_INVALIDO`; número mal formado → 400 sin llamar a Apps Script.
+- **No verificado en navegador** (sin herramienta de navegador en la sesión): ancho de 360 px sin desplazamiento, dictado real, iframe de la vista previa, consola sin errores y la llegada del correo. Revisarlo a mano.
+- Pruebas: web 80, gas 144. Los 15 casos de `docs/casos-calculo.json` pasan en las dos.
+- Decisiones: los ítems del formulario son tarjetas en todos los anchos (la tabla no deja sitio a los micrófonos); los errores se muestran al salir del campo y el botón Generar explica qué falta; el formulario se bloquea mientras se genera; la clave de idempotencia se conserva si no hubo respuesta de Google y cambia si respondió con error o si cambian los datos (ver docs/API.md); `lib/cliente-apps-script.ts` marca los fallos de transporte con `falla` y las rutas los devuelven como `TIEMPO_AGOTADO` (504) o `SIN_RESPUESTA` (502); `generar` espera 55 s a Apps Script y la ruta tiene `maxDuration = 60`; corregir y descartar piden confirmación porque anulan el número; si se recarga la página en la vista previa, la cotización queda GENERADA en la hoja (se verá en el historial).
+- Datos de prueba nuevos: COT-2026-0003 (ANULADA) y COT-2026-0004 (ENVIADA), del cliente "Cliente de Prueba Fase Tres". Bórralos junto con los de la Fase 3 antes de usar la app en serio.
+- Pendiente para fases siguientes: historial (`cotizaciones.listar`), reenvío y catálogo en pantalla.
+
 **Fase 4: acceso, puente y deploy** (2026-12-05).
 - **URL de producción: https://cotiza-pdf-with-google-suite.vercel.app** (repo público `DEVTAYPE/cotiza-pdf-with-google-suite`).
 - Hecho: login con contraseña (scrypt) y cookie firmada de 7 días; `proxy.ts`; `/api/login`, `/api/logout`, `/api/ping`; portada provisional; cabeceras de seguridad (CSP con `frame-ancestors 'none'` y `frame-src https://drive.google.com`) en `next.config.ts`.
@@ -146,7 +159,7 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - **Cómo desplegar:** `git push` a `main` → Vercel compila y publica solo (Root Directory `web`, preset Next.js). Un push a otra rama genera una vista previa. Antes de subir: `npm run lint`, `npm test` y `npm run build` en web/.
 - Dependencia nueva: `server-only` (marca de Next.js para que importar `lib/servidor/` desde el cliente rompa el build). Pruebas web: 24.
 - Decisiones: la sesión es un token sin estado (logout borra la cookie del navegador; el token vence a los 7 días); el CSRF se frena con Origin = Host, `Content-Type: application/json` y `SameSite=Strict`; el límite de intentos lo pone el firewall de Vercel (no hay estado en el servidor).
-- Pendiente para fases siguientes: formulario de cotización (Fase 5), historial y catálogo en pantalla. La ruta que genera el PDF debe pasar `tiempoMaximoMs` ≥ 30 s.
+- Pendiente para fases siguientes: formulario de cotización (hecho en la Fase 5), historial y catálogo en pantalla.
 
 **Fase 3: PDF y envío por correo** (2026-11-30).
 - Hecho: `cotizacion.generar`, `.enviar`, `.reenviar` y `.anular` (despliegue versión 8); plantilla creada con `crearPlantilla()` y su ID ya en Config; `oauthScopes` explícitos y `autorizar()`.

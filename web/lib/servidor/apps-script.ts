@@ -37,9 +37,10 @@ export async function llamarAppsScript<T = Datos>(
   if (!respuesta.ok && respuesta.error.codigo === "ERROR_INTERNO") {
     // Solo la acción, el código y la duración: nunca datos personales ni la URL.
     console.error(`[apps-script] ${accion} → ERROR_INTERNO en ${Date.now() - inicio} ms`);
-    if (Date.now() - inicio >= tiempoMaximoMs) {
+    if (respuesta.falla === "tiempo") {
       return {
         ok: false,
+        falla: "tiempo",
         error: {
           codigo: "ERROR_INTERNO",
           mensaje: "Google está tardando más de lo normal en responder. Espera un momento e inténtalo de nuevo.",

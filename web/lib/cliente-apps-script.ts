@@ -2,15 +2,15 @@
 // Módulo puro: recibe url y secreto como parámetros; no lee variables de entorno.
 
 import { armarSobre, firmar } from "./firma.ts";
-import type { Datos, Respuesta, RespuestaError, Sobre } from "./firma.ts";
+import type { Datos, FallaTransporte, Respuesta, RespuestaError, Sobre } from "./firma.ts";
 
 const TIEMPO_MAXIMO_MS = 10_000;
 
 /** Opciones de envío. `tiempoMaximoMs`: por defecto 10 s; generar un PDF puede tardar más. */
 export type OpcionesEnvio = { tiempoMaximoMs?: number };
 
-function errorInterno(mensaje: string): RespuestaError {
-  return { ok: false, error: { codigo: "ERROR_INTERNO", mensaje } };
+function errorInterno(mensaje: string, falla: FallaTransporte): RespuestaError {
+  return { ok: false, error: { codigo: "ERROR_INTERNO", mensaje }, falla };
 }
 
 function esRespuesta(valor: unknown): valor is Respuesta {
@@ -27,7 +27,7 @@ export async function prepararSobre(secreto: string, accion: string, datos: Dato
   return { payload, firma: await firmar(secreto, payload) };
 }
 
-/** Envía un sobre ya firmado. Nunca lanza: los fallos de red vuelven como ERROR_INTERNO. */
+/** Envía un sobre ya firmado. Nunca lanza: los fallos de red vuelven como ERROR_INTERNO con `falla`. */
 export async function enviarSobre<T = Datos>(
   url: string,
   sobre: Sobre,
@@ -50,6 +50,7 @@ export async function enviarSobre<T = Datos>(
       vencido
         ? "El servidor tardó demasiado en responder. Inténtalo de nuevo."
         : "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+      vencido ? "tiempo" : "red",
     );
   }
 
@@ -57,10 +58,10 @@ export async function enviarSobre<T = Datos>(
   try {
     cuerpo = await respuesta.json();
   } catch {
-    return errorInterno("El servidor respondió algo inesperado. Inténtalo de nuevo en unos minutos.");
+    return errorInterno("El servidor respondió algo inesperado. Inténtalo de nuevo en unos minutos.", "respuesta");
   }
   if (!esRespuesta(cuerpo)) {
-    return errorInterno("El servidor respondió algo inesperado. Inténtalo de nuevo en unos minutos.");
+    return errorInterno("El servidor respondió algo inesperado. Inténtalo de nuevo en unos minutos.", "respuesta");
   }
   return cuerpo as Respuesta<T>;
 }

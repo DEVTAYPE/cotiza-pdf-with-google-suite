@@ -35,7 +35,13 @@ export type RespuestaExito<T = Datos> = { ok: true; datos: T };
 export type RespuestaError = {
   ok: false;
   error: { codigo: CodigoError; mensaje: string; campos?: Record<string, string> };
+  /**
+   * Solo en la web: la respuesta no llegó de Apps Script (demora, red o cuerpo raro).
+   * En ese caso la acción pudo ejecutarse igual; quien llama no debe asumir que falló.
+   */
+  falla?: FallaTransporte;
 };
+export type FallaTransporte = "tiempo" | "red" | "respuesta";
 export type Respuesta<T = Datos> = RespuestaExito<T> | RespuestaError;
 
 const codificador = new TextEncoder();

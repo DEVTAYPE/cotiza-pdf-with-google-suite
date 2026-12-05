@@ -236,11 +236,16 @@ Mismo formato de respuesta (`{ ok, datos }` / `{ ok:false, error }`), pero con e
 | `GET /api/config` | Sí | `config.obtener`. Verifica que `igv_porcentaje` sea un número de 0 a 100 y `precios_incluyen_igv` un booleano (si no, 502). |
 | `GET /api/catalogo` | Sí | `catalogo.listar` → `{ items }`; descarta filas con forma inválida. |
 | `GET /api/clientes?q=` | Sí | `q` de 2 a 100 caracteres (si no, 400 con `campos.texto`) → `clientes.buscar` → `{ clientes }`. |
+| `POST /api/cotizaciones` | Sí | `{ cliente, items, notas?, idempotencia }` validado igual que `validarGenerar` (400 con `campos` `cliente.*`, `items[i].*`, `notas`, `idempotencia`) → `cotizacion.generar` (espera hasta 55 s; `maxDuration` 60) → `{ numero, estado, subtotal, igv, total, pdf_url, pdf_vista_previa_url }`. Las URL deben ser de `https://drive.google.com/`. |
+| `POST /api/cotizaciones/[numero]/enviar` | Sí | Cuerpo `{}`. `numero` con formato `COT-AAAA-NNNN` (si no, 400 sin llamar a Apps Script) → `cotizacion.enviar` → `{ numero, estado, enviada_en, correo }`. |
+| `POST /api/cotizaciones/[numero]/anular` | Sí | Igual que enviar → `cotizacion.anular` → `{ numero, estado: "ANULADA" }`. |
 | `POST /api/clientes` | Sí | `{ cliente }` validado con `lib/validacion.ts` (400 con `campos` sin prefijo, como `clientes.guardar`) → `clientes.guardar` → `{ cliente, creado }`. |
 
 - `proxy.ts` exige la sesión en todo salvo `/login`, `/api/login` y los estáticos: sin ella, las páginas redirigen a `/login` y `/api/*` responde 401. Cada Route Handler vuelve a verificarla.
 - Todo POST exige `Origin` del mismo host (si no, 403 `ORIGEN_INVALIDO`) y cuerpo `application/json` de hasta 100 KB (si no, 400 `DATOS_INVALIDOS` o 413 `CUERPO_DEMASIADO_GRANDE`).
 - Errores de Apps Script → 400 (`DATOS_INVALIDOS`), 404, 409 (`YA_ENVIADA`, `ESTADO_INVALIDO`), 429 (`CUOTA_AGOTADA`) o 502 (el resto). Espera máxima a Apps Script: 60 s (`lib/servidor/apps-script.ts`).
+- Si Apps Script **no respondió** (la acción pudo ejecutarse igual): 504 `TIEMPO_AGOTADO` ("Google tardó demasiado. Revisa la hoja antes de reintentar.") o 502 `SIN_RESPUESTA` (red o cuerpo que no es JSON). Lo marca `falla` en `lib/cliente-apps-script.ts`.
+- **Idempotencia en la web** (`FormularioCotizacion`, `lib/errores.ts`): una clave UUID v4 por formulario; se reutiliza mientras los datos no cambien. Tras `TIEMPO_AGOTADO`, `SIN_RESPUESTA` o sin conexión se conserva (reintentar devuelve la misma cotización); si Apps Script respondió con un error, se cambia (no quedó ninguna GENERADA con esa clave, y una en `ERROR` exige otra). Si la respuesta llega `GENERANDO`, la web vuelve a pedir cada 4 s, hasta 90 s. Corregir y Descartar usan una clave nueva.
 
 ## Notas
 
