@@ -34,6 +34,10 @@ cotizador-pdf/
     .env.example         nombres de variables (sin valores)
     app/globals.css      tokens de diseño en @theme (ÚNICO archivo con hex)
     app/layout.tsx       IBM Plex Sans vía next/font, lang es-PE
+    app/page.tsx         portada provisional: estado de conexión (EstadoConexion) y BotonCerrarSesion
+    app/login/           página de login + FormularioLogin (cliente)
+    app/api/login|logout|ping/route.ts   Route Handlers (docs/API.md, "Rutas de Next.js")
+    proxy.ts             exige la cookie cot_sesion salvo /login, /api/login y estáticos
     app/design-preview/  página de validación del sistema (404 en producción)
     components/Logo.tsx  wordmark + símbolo (variantes encabezado y login)
     components/ui/       Boton, Campo, CampoDinero, CampoConVoz, BotonMicrofono, Selector,
@@ -42,10 +46,18 @@ cotizador-pdf/
     hooks/useDictado.ts  dictado por voz (Web Speech API, es-PE)
     lib/firma.ts                 firmar(), armarSobre(), tipos del contrato
     lib/cliente-apps-script.ts   llamar(), prepararSobre(), enviarSobre() (opción tiempoMaximoMs)
-    lib/formato.ts       formatearMoneda(), formatearFecha(), parsearMonto()
+    lib/formato.ts       formatearMoneda(), formatearFecha(), formatearFechaHora(), parsearMonto()
+    lib/sesion.ts        crearToken(), verificarToken() (Web Crypto; cookie de 7 días)
     lib/clases.ts        cx()
+    lib/servidor/        SOLO servidor (nunca desde un componente de cliente):
+      entorno.ts         variable(): lee process.env y deja en el log qué falta ("server-only")
+      apps-script.ts     llamarAppsScript(): puente firmado, espera máx. 60 s ("server-only")
+      acceso.ts          sesionActiva(), opcionesCookie() ("server-only")
+      api.ts             prepararPost() (Origin + JSON ≤ 100 KB), responderExito/Error() (puro)
+      contrasena.ts      crearHash(), verificarContrasena() con scrypt (node:crypto, puro)
     scripts/llamar.ts    CLI de desarrollo: llama cualquier acción firmada
-    test/firma.test.ts  test/formato.test.ts  test/cliente.test.ts
+    scripts/hash-password.ts  pide la contraseña oculta e imprime el hash scrypt
+    test/                firma, formato, cliente, sesion, contrasena, api
   gas/                   Apps Script (JavaScript V8, sin transpilar)
     .clasp.json (rootDir: src)  .claspignore  package.json
     src/appsscript.json  src/Main.js (acciones)  src/Firma.js  src/Respuesta.js
@@ -69,6 +81,7 @@ cotizador-pdf/
 | web/ | `npm run build` | Build de producción |
 | web/ | `npm test` (= `node --test`) | Pruebas de `lib/` (Node ejecuta TS nativo) |
 | web/ | `npm run llamar -- <accion> ['<json>' \| @archivo.json]` | Llama una acción real firmada. En PowerShell 5.1 usa `@archivo.json` (pierde las comillas del JSON) |
+| web/ | `npm run hash-password` | Pide la contraseña (≥ 20 caracteres, oculta) e imprime el hash para `APP_PASSWORD_HASH`. Correrlo en una terminal propia, no con `!` |
 | web/ | `npm run ping` | Atajo de `llamar ping`; `-- --alterar` (firma inválida), `-- --repetir` (mismo sobre 2 veces) |
 | gas/ | `npm test` (= `node --test`) | Pruebas con dobles de Utilities/CacheService |
 | gas/ | `npm run push` (= `clasp push`) | Sube `src/` al proyecto de Apps Script |
@@ -82,7 +95,7 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 
 ## Despliegue de Apps Script
 - ID del script: `1YTgHNDjy6QJCMmcmMK69Mqnt03ICuW_GhczAmIpeCjTuIHEk99djYUMa`
-- ID del despliegue web (el que usa `APPS_SCRIPT_URL`): `<ID_DESPLIEGUE>`
+- ID del despliegue web (`<ID_DESPLIEGUE>`): el tramo entre `/s/` y `/exec` de `APPS_SCRIPT_URL` en `web/.env.local` (o `clasp deployments` en gas/: el que no es @HEAD). **No se escribe en el repo** (es público): con él cualquiera arma la URL `/exec`.
 - Acceso: `executeAs: USER_DEPLOYING`, `access: ANYONE_ANONYMOUS`; la seguridad la da la firma HMAC.
 - Secreto: propiedad del script `HMAC_SECRETO`.
 - Permisos (`oauthScopes` en `appsscript.json`): `spreadsheets.currentonly` (solo la hoja vinculada), `documents` (editar la copia de la plantilla), `drive` (completo: la plantilla y la carpeta son del dueño, no del script; `drive.file` no las ve), `script.send_mail` (solo enviar, sin leer la bandeja).
@@ -95,6 +108,8 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - **Moneda** PEN, símbolo `S/`, 2 decimales. Montos en céntimos (enteros) en código y API.
 - **Zona horaria** `America/Lima`.
 - **web/lib/ es puro**: sin JSX, sin `enum`, imports relativos con extensión `.ts`, sin leer `process.env`. Así se prueba con `node --test` sin dependencias. `tsconfig` tiene `allowImportingTsExtensions` y `erasableSyntaxOnly`.
+- **web/lib/servidor/** es la excepción: solo ahí se lee `process.env` (vía `entorno.ts`). Los módulos que tocan variables llevan `import "server-only"` (el build falla si un componente de cliente los importa; verificado). `api.ts` y `contrasena.ts` no lo llevan para poder probarlos con `node --test`.
+- **`$` en `.env.local`**: Next.js los expande incluso entre comillas; en `APP_PASSWORD_HASH` cada `$` se escribe `\$` (en Vercel, tal cual).
 - **Next.js 16**: lee `web/AGENTS.md` y las guías en `web/node_modules/next/dist/docs/` antes de escribir código. Se usa `proxy.ts`, no `middleware.ts`. Cache Components está desactivado (app privada y 100 % dinámica).
 - **gas/**: JavaScript simple (clasp 3 no transpila TS). Todos los archivos comparten el ámbito global. Cada archivo con funciones puras termina con `if (typeof module !== 'undefined') module.exports = { ... };`. Las pruebas sustituyen `Utilities`, `CacheService`, etc. con dobles.
 - **Errores**: nunca devolver trazas al cliente; el detalle va a `console.error` (Stackdriver), sin datos personales.
@@ -107,6 +122,13 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - Nunca usar "factura", "boleta", "comprobante" ni "garantizado"; mostrar siempre si los precios incluyen IGV.
 
 ## Estado actual
+**Fase 4: acceso, puente y deploy** (en curso, 2026-12-05).
+- Hecho: login con contraseña (scrypt) y cookie firmada de 7 días; `proxy.ts`; `/api/login`, `/api/logout`, `/api/ping`; portada provisional; cabeceras de seguridad (CSP con `frame-ancestors 'none'` y `frame-src https://drive.google.com`) en `next.config.ts`.
+- Verificado en local (`next start`): sin sesión `/` → `/login` y `/api/ping` → 401; contraseña errónea → 401 tras ~1 s; la correcta → cookie y ping real con hora de Lima; logout → Max-Age=0; cabeceras también en 307 y 401; `.next/static` sin nombres ni valores de secretos.
+- Variables del servidor (sin valores): `APPS_SCRIPT_URL`, `APPS_SCRIPT_HMAC_SECRETO`, `APP_PASSWORD_HASH`, `SESSION_SECRETO` (≥ 32 caracteres).
+- Dependencia nueva: `server-only` (marca de Next.js para que importar `lib/servidor/` desde el cliente rompa el build). Pruebas web: 24.
+- Pendiente: deploy en Vercel (Root Directory `web`), regla de firewall (5 POST/min a `/api/login` → 429) y verificación en la URL pública.
+
 **Fase 3: PDF y envío por correo** (2026-11-30).
 - Hecho: `cotizacion.generar`, `.enviar`, `.reenviar` y `.anular` (despliegue versión 8); plantilla creada con `crearPlantilla()` y su ID ya en Config; `oauthScopes` explícitos y `autorizar()`.
 - Verificado en vivo: PDF con 3 ítems y totales iguales a `calcularTotales`, sin marcadores visibles; copia de Docs en la papelera; Cotizaciones e Items correctos; la misma idempotencia devuelve el mismo número; enviar → ENVIADA, otra vez → `YA_ENVIADA`; reenviar sin `confirmar: true` → `DATOS_INVALIDOS`, con él → `reenvios` = 1; anular una ENVIADA → `ESTADO_INVALIDO`; anular una GENERADA → ANULADA.

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatearFecha, formatearMoneda, formatearMontoEditable, parsearMonto } from "../lib/formato.ts";
+import { formatearFecha, formatearFechaHora, formatearMoneda, formatearMontoEditable, parsearMonto } from "../lib/formato.ts";
 
 // Intl puede usar espacio normal o espacio duro entre "S/" y el número.
 const normal = (s: string) => s.replace(/\s/g, " ");
@@ -47,4 +47,10 @@ test("parsearMonto entiende los formatos habituales", () => {
   for (const [entrada, esperado] of casos) {
     assert.equal(parsearMonto(entrada), esperado, `parsearMonto(${JSON.stringify(entrada)})`);
   }
+});
+
+test("formatearFechaHora usa dd/mm/aaaa, hh:mm (24 h) en hora de Lima", () => {
+  assert.equal(formatearFechaHora("2026-11-30T07:30:00.123-05:00"), "30/11/2026, 07:30");
+  assert.equal(formatearFechaHora("2026-12-01T03:15:00Z"), "30/11/2026, 22:15");
+  assert.equal(formatearFechaHora("no es fecha"), "");
 });

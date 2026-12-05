@@ -253,6 +253,7 @@ Segunda excepción a la regla de hex.
 | Cargando / generando | `SpinnerGapIcon` / `HourglassMediumIcon` |
 | Ver / ocultar contraseña | `EyeIcon` / `EyeSlashIcon` |
 | Login | `LockIcon` |
+| Conexión con Google | `CloudCheckIcon` |
 | Más acciones / filtros | `DotsThreeVerticalIcon` / `FunnelIcon` |
 | Correo / teléfono / documento | `EnvelopeIcon` / `PhoneIcon` / `IdentificationCardIcon` |
 | Vacío / sin conexión | `FileTextIcon` / `CloudSlashIcon` |
@@ -285,7 +286,8 @@ Segunda excepción a la regla de hex.
 | Error de conexión | "No pudimos conectar. Revisa tu internet e inténtalo de nuevo." → **Reintentar** |
 | Cuota de correo | "Llegamos al límite diario de correos de Google. Podrás enviar de nuevo mañana; el PDF ya está guardado." |
 | Dictado | "Escuchando… habla con normalidad." · "No escuchamos nada. Toca el micrófono e inténtalo otra vez." · "Activa el permiso del micrófono en tu navegador." · "Usa el micrófono de tu teclado para dictar." |
-| Login | "Ingresa tu contraseña" · "Contraseña incorrecta. Inténtalo de nuevo." |
+| Login | Título "Ingresa tu contraseña" · ayuda "Este cotizador es privado." · botón **Entrar** ("Entrando…") · "Escribe tu contraseña." · "Contraseña incorrecta. Intenta de nuevo." · demasiados intentos (429): "Demasiados intentos. Espera un minuto." |
+| Portada provisional (Fase 4) | "Sesión iniciada" · tarjeta "Conexión con Google": badge **Conectado** + "Hora de Lima: dd/mm/aaaa, hh:mm", o aviso "Sin conexión" + **Reintentar** · **Cerrar sesión** (fantasma, en el encabezado) |
 
 Reglas: tratar de "tú"; frases cortas; verbos concretos en los botones; sin tecnicismos ("no pudimos conectar", no "error 500"). Nunca "factura", "comprobante" ni "garantizado".
 

@@ -224,6 +224,20 @@ Reglas puras en `gas/src/Estados.js`. Enviar, reenviar y anular releen el estado
 - Solo `GENERADA` → `ANULADA`. El PDF se conserva en Drive.
 - Respuesta: `{ "numero", "estado": "ANULADA" }`. Errores: `NO_ENCONTRADO`, `ESTADO_INVALIDO`.
 
+## Rutas de Next.js (navegador → servidor)
+
+Mismo formato de respuesta (`{ ok, datos }` / `{ ok:false, error }`), pero con estados HTTP reales y siempre `Cache-Control: no-store`.
+
+| Ruta | Sesión | Qué hace |
+|---|---|---|
+| `POST /api/login` | No | `{ contrasena }` (1 a 200 caracteres). Correcta → 200 y cookie `cot_sesion` (HttpOnly, SameSite=Strict, Path=/, 7 días, Secure en producción). Incorrecta → espera 800 ms y 401 `NO_AUTORIZADO`. El firewall de Vercel corta con 429 desde el sexto intento por minuto. |
+| `POST /api/logout` | Sí | Borra la cookie (Max-Age=0). |
+| `GET /api/ping` | Sí | Llama a `ping` → `{ hora }`. |
+
+- `proxy.ts` exige la sesión en todo salvo `/login`, `/api/login` y los estáticos: sin ella, las páginas redirigen a `/login` y `/api/*` responde 401. Cada Route Handler vuelve a verificarla.
+- Todo POST exige `Origin` del mismo host (si no, 403 `ORIGEN_INVALIDO`) y cuerpo `application/json` de hasta 100 KB (si no, 400 `DATOS_INVALIDOS` o 413 `CUERPO_DEMASIADO_GRANDE`).
+- Errores de Apps Script → 400 (`DATOS_INVALIDOS`), 404, 409 (`YA_ENVIADA`, `ESTADO_INVALIDO`), 429 (`CUOTA_AGOTADA`) o 502 (el resto). Espera máxima a Apps Script: 60 s (`lib/servidor/apps-script.ts`).
+
 ## Notas
 
 - La URL `/exec` responde **302** hacia `script.googleusercontent.com`. `doPost` ya se ejecutó en el POST; la redirección se sigue con un **GET** para leer el resultado. `fetch` lo hace por defecto (`redirect: "follow"`). Con curl usa `curl -L -d '…'` **sin** `-X POST`: si fuerzas POST en la redirección, Google responde 411.

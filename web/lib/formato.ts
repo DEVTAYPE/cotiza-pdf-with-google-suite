@@ -29,6 +29,23 @@ export function formatearFecha(iso: string): string {
   return fecha.format(d);
 }
 
+const fechaHora = new Intl.DateTimeFormat("es-PE", {
+  timeZone: ZONA_HORARIA,
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** ISO 8601 → "dd/mm/aaaa, hh:mm" (24 h) en hora de Lima. Devuelve "" si la fecha no es válida. */
+export function formatearFechaHora(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return fechaHora.format(d);
+}
+
 /**
  * Convierte lo que escribe el usuario en céntimos enteros.
  * Acepta "1250", "1250.5", "1,250.50", "1.250,50", "12,5" y "S/ 12". Devuelve null si no es un monto válido

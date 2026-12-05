@@ -9,13 +9,15 @@
     "lint": "eslint",
     "test": "node --test",
     "llamar": "node --env-file=.env.local scripts/llamar.ts",
-    "ping": "node --env-file=.env.local scripts/llamar.ts ping"
+    "ping": "node --env-file=.env.local scripts/llamar.ts ping",
+    "hash-password": "node scripts/hash-password.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
