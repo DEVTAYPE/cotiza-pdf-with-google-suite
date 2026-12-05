@@ -1,6 +1,6 @@
 // Punto de entrada de la Web App. Contrato completo en docs/API.md.
 // Depende de Firma.js (calcularFirma, compararSeguro), Respuesta.js (respuestaExito, respuestaError, aSalida),
-// Validacion.js, Config.js, Catalogo.js, Clientes.js, Cotizaciones.js y Log.js (registrar).
+// Validacion.js, Config.js, Catalogo.js, Clientes.js, Cotizaciones.js, Historial.js y Log.js (registrar).
 
 var VENTANA_MS = 300000; // |ahora - ts| máximo: 5 minutos
 var NONCE_TTL_S = 600; // el nonce se recuerda 10 minutos
@@ -71,6 +71,9 @@ var ACCIONES = {
   },
   'cotizacion.anular': function (datos) {
     return anularCotizacion(exigir(validarNumero(datos.numero)));
+  },
+  'cotizaciones.listar': function (datos) {
+    return listarCotizaciones(exigir(validarListar(datos)));
   }
 };
 

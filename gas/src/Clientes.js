@@ -113,6 +113,14 @@ function guardarCliente(cliente) {
     t.hoja.getRange(filaHoja, ix.num_doc + 1).setNumberFormat('@');
     t.hoja.getRange(filaHoja, ix.telefono + 1).setNumberFormat('@');
     rango.setValues([fila]);
+    // El historial guarda en caché los documentos de los clientes (Historial.js).
+    if (typeof limpiarCacheDocumentos === 'function') {
+      try {
+        limpiarCacheDocumentos();
+      } catch (e) {
+        console.warn('No se pudo limpiar la caché de documentos: ' + (e && e.message ? e.message : e));
+      }
+    }
 
     var salida = clientePublico(registro);
     salida.creado_en = fechaAIso(registro.creado_en);
@@ -123,4 +131,4 @@ function guardarCliente(cliente) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { normalizarBusqueda, filtrarClientes, guardarCliente };
+if (typeof module !== 'undefined') module.exports = { normalizarBusqueda, filtrarClientes, fechaAIso, guardarCliente };

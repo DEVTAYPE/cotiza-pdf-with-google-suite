@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { SignOutIcon } from "@phosphor-icons/react/ssr";
-import { Boton } from "@/components/ui/Boton";
+import { SignOutIcon, SpinnerGapIcon } from "@phosphor-icons/react/ssr";
+import { cx } from "@/lib/clases";
+import { claseEnlaceEncabezado } from "./NavegacionApp";
 
+/** "Cerrar sesión" del encabezado ("Salir" bajo 640 px), con el mismo aspecto que los enlaces de navegación. */
 export function BotonCerrarSesion({ className }: { className?: string }) {
   const [saliendo, setSaliendo] = useState(false);
 
@@ -18,14 +20,20 @@ export function BotonCerrarSesion({ className }: { className?: string }) {
   }
 
   return (
-    <Boton
-      variante="fantasma"
-      icono={<SignOutIcon size={20} weight="light" aria-hidden />}
-      cargando={saliendo}
+    <button
+      type="button"
       onClick={salir}
-      className={className}
+      disabled={saliendo}
+      aria-busy={saliendo || undefined}
+      className={cx(claseEnlaceEncabezado, "text-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50", className)}
     >
-      Cerrar sesión
-    </Boton>
+      {saliendo ? (
+        <SpinnerGapIcon size={20} weight="light" aria-hidden className="motion-safe:animate-spin" />
+      ) : (
+        <SignOutIcon size={20} weight="light" aria-hidden />
+      )}
+      <span className="sm:hidden">Salir</span>
+      <span className="max-sm:hidden">Cerrar sesión</span>
+    </button>
   );
 }

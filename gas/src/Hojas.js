@@ -121,10 +121,9 @@ function hoja(nombre) {
  */
 function leerTabla(nombre) {
   var h = hoja(nombre);
-  var ultimaFila = h.getLastRow();
-  var ultimaCol = h.getLastColumn();
-  if (ultimaFila < 1 || ultimaCol < 1) return { hoja: h, indice: {}, filas: [] };
-  var valores = h.getRange(1, 1, ultimaFila, ultimaCol).getValues();
+  // getDataRange = de A1 a la última fila y columna con datos, en una sola llamada (una hoja vacía da [['']]).
+  var valores = h.getDataRange().getValues();
+  if (!valores.length) return { hoja: h, indice: {}, filas: [] };
   return { hoja: h, indice: indiceColumnas(valores[0]), filas: valores.slice(1) };
 }
 

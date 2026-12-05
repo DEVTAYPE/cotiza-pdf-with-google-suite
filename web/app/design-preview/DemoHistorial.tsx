@@ -1,11 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import {
   ArrowsClockwiseIcon,
   CaretLeftIcon,
   CaretRightIcon,
-  DotsThreeVerticalIcon,
   EyeIcon,
   MagnifyingGlassIcon,
   PaperPlaneTiltIcon,
@@ -17,6 +16,8 @@ import { Boton } from "@/components/ui/Boton";
 import { Campo } from "@/components/ui/Campo";
 import { DialogoConfirmacion } from "@/components/ui/Dialogo";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
+import { MenuAcciones } from "@/components/ui/MenuAcciones";
+import type { OpcionMenu } from "@/components/ui/MenuAcciones";
 import { useToast } from "@/components/ui/Toast";
 import { cx } from "@/lib/clases";
 import { formatearFecha, formatearMoneda } from "@/lib/formato";
@@ -28,7 +29,6 @@ const FILTROS: Array<[EstadoCotizacion | "TODAS", string]> = [
   ["GENERADA", "Generadas"],
   ["ENVIADA", "Enviadas"],
   ["ANULADA", "Anuladas"],
-  ["ERROR", "Con error"],
 ];
 
 const normalizar = (s: string) =>
@@ -116,7 +116,7 @@ export function DemoHistorial() {
                   <span className="font-semibold tabular-nums">{formatearMoneda(c.total)}</span>
                 </div>
                 <div className="absolute top-2 right-2">
-                  <MenuAcciones cotizacion={c} acciones={acciones} todas />
+                  <MenuAcciones etiqueta={`Acciones de ${c.numero}`} opciones={opcionesMenu(c, acciones, true)} />
                 </div>
               </li>
             ))}
@@ -146,7 +146,7 @@ export function DemoHistorial() {
                     <td className="px-4 py-1"><BadgeEstado estado={c.estado} /></td>
                     <td className="px-2 py-1">
                       <div className="flex items-center justify-end">
-                        <Boton tamano="icono" variante="fantasma" aria-label={`Ver PDF de ${c.numero}`} onClick={() => acciones.ver(c)}>
+                        <Boton tamano="icono" variante="fantasma" aria-label={`Abrir el PDF de ${c.numero}`} onClick={() => acciones.ver(c)}>
                           <EyeIcon size={20} weight="light" aria-hidden />
                         </Boton>
                         {c.estado === "GENERADA" && (
@@ -154,7 +154,7 @@ export function DemoHistorial() {
                             <PaperPlaneTiltIcon size={20} weight="light" aria-hidden />
                           </Boton>
                         )}
-                        <MenuAcciones cotizacion={c} acciones={acciones} />
+                        <MenuAcciones etiqueta={`Más acciones de ${c.numero}`} opciones={opcionesMenu(c, acciones, false)} />
                       </div>
                     </td>
                   </tr>
@@ -194,71 +194,14 @@ export function DemoHistorial() {
 
 type Acciones = Record<"ver" | "enviar" | "reenviar" | "anular", (c: CotizacionFicticia) => void>;
 
-/** Menú de acciones por fila (patrón disclosure: botón + lista de botones). */
-function MenuAcciones({ cotizacion: c, acciones, todas = false }: { cotizacion: CotizacionFicticia; acciones: Acciones; todas?: boolean }) {
-  const [abierto, setAbierto] = useState(false);
-  const id = useId();
-
-  const opciones = [
-    todas && { texto: "Ver PDF", Icono: EyeIcon, accion: acciones.ver },
-    todas && c.estado === "GENERADA" && { texto: "Enviar", Icono: PaperPlaneTiltIcon, accion: acciones.enviar },
-    c.estado === "ENVIADA" && { texto: "Reenviar", Icono: ArrowsClockwiseIcon, accion: acciones.reenviar },
-    (c.estado === "GENERADA" || c.estado === "ENVIADA" || c.estado === "ERROR") && {
-      texto: "Anular",
-      Icono: ProhibitIcon,
-      accion: acciones.anular,
-      peligro: true,
-    },
-  ].filter(Boolean) as Array<{ texto: string; Icono: typeof EyeIcon; accion: (c: CotizacionFicticia) => void; peligro?: boolean }>;
-
-  if (opciones.length === 0) return <span className="inline-block size-11" aria-hidden />;
-
-  return (
-    <div
-      className="relative"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setAbierto(false);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") setAbierto(false);
-      }}
-    >
-      <Boton
-        tamano="icono"
-        variante="fantasma"
-        aria-label={`Más acciones para ${c.numero}`}
-        aria-expanded={abierto}
-        aria-controls={id}
-        onClick={() => setAbierto((a) => !a)}
-      >
-        <DotsThreeVerticalIcon size={20} weight="light" aria-hidden />
-      </Boton>
-      <ul
-        id={id}
-        className={cx(
-          "absolute top-full right-0 z-20 mt-1 min-w-44 rounded-lg border border-border bg-surface-elevated py-1 shadow-menu",
-          !abierto && "hidden",
-        )}
-      >
-        {opciones.map(({ texto, Icono, accion, peligro }) => (
-          <li key={texto}>
-            <button
-              type="button"
-              onClick={() => {
-                setAbierto(false);
-                accion(c);
-              }}
-              className={cx(
-                "flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm",
-                peligro ? "text-error hover:bg-error-soft" : "text-text hover:bg-surface",
-              )}
-            >
-              <Icono size={20} weight="light" aria-hidden />
-              {texto}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+/** Mismas reglas que lib/historial.ts: enviar y anular solo GENERADA; reenviar solo ENVIADA. */
+function opcionesMenu(c: CotizacionFicticia, acciones: Acciones, todas: boolean): OpcionMenu[] {
+  const icono = (Icono: typeof EyeIcon) => <Icono size={20} weight="light" aria-hidden />;
+  const opciones: Array<OpcionMenu | false> = [
+    todas && { texto: "Abrir PDF", icono: icono(EyeIcon), onElegir: () => acciones.ver(c) },
+    todas && c.estado === "GENERADA" && { texto: "Enviar", icono: icono(PaperPlaneTiltIcon), onElegir: () => acciones.enviar(c) },
+    c.estado === "ENVIADA" && { texto: "Reenviar", icono: icono(ArrowsClockwiseIcon), onElegir: () => acciones.reenviar(c) },
+    c.estado === "GENERADA" && { texto: "Anular", icono: icono(ProhibitIcon), onElegir: () => acciones.anular(c), peligro: true },
+  ];
+  return opciones.filter((o): o is OpcionMenu => o !== false);
 }

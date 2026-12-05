@@ -62,7 +62,7 @@ test('mismo sobre dos veces → PETICION_REPETIDA', () => {
 });
 
 test('acción no registrada → ACCION_DESCONOCIDA', () => {
-  assert.equal(codigo(procesar(cuerpo({ ...base, accion: 'cotizaciones.listar' }), entorno())), 'ACCION_DESCONOCIDA');
+  assert.equal(codigo(procesar(cuerpo({ ...base, accion: 'catalogo.guardar' }), entorno())), 'ACCION_DESCONOCIDA');
   assert.equal(codigo(procesar(cuerpo({ ...base, accion: 'toString' }), entorno())), 'ACCION_DESCONOCIDA');
 });
 
@@ -187,7 +187,7 @@ test('ERROR_INTERNO con mensaje claro y ya registrado no se registra dos veces',
 });
 
 test('acciones de la Fase 3 registradas', () => {
-  for (const a of ['cotizacion.generar', 'cotizacion.enviar', 'cotizacion.reenviar', 'cotizacion.anular']) assert.equal(typeof ACCIONES[a], 'function', a);
+  for (const a of ['cotizacion.generar', 'cotizacion.enviar', 'cotizacion.reenviar', 'cotizacion.anular', 'cotizaciones.listar']) assert.equal(typeof ACCIONES[a], 'function', a);
 });
 
 test('cotizacion.reenviar sin confirmar: true → DATOS_INVALIDOS sin reenviar', () => {

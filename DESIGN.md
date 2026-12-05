@@ -98,13 +98,14 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 | **EtiquetaSeccion** | 12 px, mayúsculas, tracking de 0.08em, peso 600, `text-muted`. Icono opcional de 16 px. Va encima del contenido que nombra. |
 | **Tarjeta** | `surface-elevated`, borde de 1 px `border`, radio de 12 px y padding de 16 px (24 px desde 768). Sin sombra. Encabezado opcional con EtiquetaSeccion y acciones a la derecha. |
 | Divisor | `<hr>` con borde superior `border`, 24 px de margen vertical. |
-| Encabezado de app | Alto de 56 px, fondo `surface-elevated` y borde inferior. Logo a la izquierda. A la derecha: en móvil, "Nueva" e "Historial" como botones-icono con texto; en escritorio, enlaces de texto. Al final, "Salir" (fantasma). Página actual con `aria-current="page"` y subrayado del acento. Sin menú hamburguesa (solo hay 2 destinos). Hoy (Fase 5, sin historial) solo lleva el logo y "Cerrar sesión" (`EncabezadoApp`); bajo 640 px el botón usa 8 px de relleno lateral para que todo entre a 360 px. |
+| Encabezado de app | `EncabezadoApp` + `NavegacionApp`. Alto de 56 px, fondo `surface-elevated`, borde inferior y contenido de `max-w-6xl`. Logo a la izquierda. A la derecha, enlaces de 44 px: **Nueva cotización**, **Historial** (texto `text-muted`, hover `surface`) y **Cerrar sesión** (`accent`, hover `accent-soft`). Página actual con `aria-current="page"`, texto `accent` y subrayado de 2 px que llega al borde inferior. Bajo 640 px: el logo queda solo con el símbolo (el nombre, para lectores de pantalla), cada enlace lleva icono de 20 px + texto corto de 14 px ("Nueva", "Historial", "Salir") y 8 px de relleno lateral, así todo entra en 360 px. Desde 640 px: solo texto de 16 px. Sin menú hamburguesa (solo hay 2 destinos). |
 | **Dialogo** | `<dialog>` nativo con `showModal()`. `max-w-md`, radio de 12 px, `shadow-dialog`, fondo `rgb(31 42 55 / .4)`. Título 18 px semibold, descripción en `text-muted`. Acciones a la derecha (escritorio) o apiladas a ancho completo (móvil), con la acción confirmatoria al final. Escape y "Cancelar" cierran. Si la acción es destructiva, el botón es `peligro` y nombra la acción ("Anular cotización"). |
 | **Toast** | Abajo al centro en móvil (sobre el CTA, 16 px de margen) y abajo a la derecha en escritorio. `surface-elevated`, borde, `shadow-menu`, icono del tono, texto de 14 px y botón cerrar de 44 px. Dura 5 s (los de error se quedan hasta cerrarlos). Región `aria-live="polite"` (error: `assertive`). Máximo 3. |
 | **Aviso** | En línea: fondo `*-soft`, borde de 1 px del tono al 30 %, icono de 20 px, título opcional en semibold y texto. `role="alert"` solo para errores; el resto, `role="status"`. |
 | **Skeleton** | Bloques `surface-muted` con radio de 4 a 8 px; pulsa suave (desactivado con reduced-motion). El contenedor lleva `aria-busy="true"` y un texto oculto "Cargando…". |
 | **EstadoVacio** | Centrado, icono de 24 px en un círculo `surface` de 48 px, título de 16 px semibold, una línea `text-muted` y una acción opcional. Variante `error`: icono `CloudSlash` en color `error` + botón "Reintentar". |
 | **Badge** | Alto de 24 px, radio de 4 px, fondo `*-soft`, texto del tono, icono de 16 px **y** texto (nunca solo color). |
+| **MenuAcciones** | Botón fantasma de 44 px con `DotsThreeVertical` (`aria-label`, `aria-expanded`) y una lista debajo, alineada a la derecha: `surface-elevated`, borde, radio de 12 px, `shadow-menu`, ancho mínimo de 192 px, opciones de 44 px con icono de 20 px y texto de 14 px (hover `surface`; la peligrosa en `error`, hover `error-soft`). Escape cierra y devuelve el foco al botón; salir con Tab también cierra. Una opción puede ser un enlace que abre en otra pestaña (Abrir PDF). |
 
 ---
 
@@ -183,11 +184,17 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 
 ## 5. Historial
 
-- **Móvil (< 768):** lista de tarjetas. Línea 1: número (tabular, semibold) + badge a la derecha. Línea 2: cliente. Línea 3: fecha · total (a la derecha, tabular, semibold). Toda la tarjeta abre el detalle; el menú de acciones (`DotsThreeVertical`, 44 px) queda aparte.
-- **Desde 768:** tabla densa con filas de 44 px y texto de 14 px: N.º | Fecha | Cliente | Total (derecha) | Estado | Acciones. Encabezado fijo `surface`. Hover de fila `surface`.
-- **Búsqueda:** campo con icono `MagnifyingGlass` y label visible "Buscar" (o `aria-label` si el diseño lo exige), placeholder "Cliente o número". Filtra 300 ms después de dejar de escribir.
-- **Filtros por estado:** chips/segmentado de 44 px: Todas · Generadas · Enviadas · Anuladas · Con error. Activo en `accent-soft` + borde `accent`, con `aria-pressed`.
-- **Paginación:** "Anterior / Siguiente" (botones secundarios con caret) + "Página 2 de 5" en el centro. 20 por página.
+Página `/cotizaciones` (`app/cotizaciones/Historial.tsx`), contenido de `max-w-6xl`. Título "Historial" y la línea "Busca tus cotizaciones, ábrelas, envíalas o anúlalas.".
+
+- **Móvil (< 768):** lista de tarjetas (`surface-elevated`, borde, radio de 12 px, padding de 16 px). Línea 1: número (tabular, semibold) + badge a la derecha. Línea 2: cliente (una línea, con "…"). Línea 3: fecha (y " · 2 reenvíos" si los hay) a la izquierda y total a la derecha (tabular, semibold). Arriba a la derecha, el **MenuAcciones** con todas las acciones. Por ahora no hay pantalla de detalle: la tarjeta no es un enlace.
+- **Desde 768:** tabla densa de texto de 14 px: N.º | Fecha | Cliente | Total (derecha) | Estado | Acciones. Encabezado `surface` en mayúsculas de 12 px, filas con divisor superior y hover `surface`. En Estado, debajo o al lado del badge, "1 reenvío" en 12 px `text-muted`. La tabla no usa `overflow-hidden` (el menú no debe cortarse): las esquinas redondeadas van en las celdas de los extremos.
+- **Búsqueda:** `Campo` con label visible "Buscar", icono `MagnifyingGlass` a la izquierda, placeholder "Cliente, documento o número", micrófono a la derecha (lo dictado **reemplaza** el texto) y hasta 100 caracteres. Filtra 300 ms después de dejar de escribir y vuelve a la página 1.
+- **Filtros por estado:** chips de 44 px: Todas · Generadas · Enviadas · Anuladas, con `aria-pressed`. Activo en `accent-soft` + borde `accent`. (La API acepta también `ERROR`, pero no tiene chip: esas filas se ven en Todas.)
+- **Estado en la URL:** `?q=&estado=&pagina=`. Filtros y páginas agregan una entrada al historial del navegador (Atrás vuelve al anterior); la búsqueda la reemplaza, para no llenar el historial con cada palabra. Un valor inválido escrito a mano en la URL vuelve a su valor por defecto.
+- **Contador:** debajo de los filtros, "29 cotizaciones" en 14 px `text-muted` (región `role="status"`; mientras carga, "Buscando…").
+- **Paginación:** solo si hay más de una página. "Anterior / Siguiente" (botones secundarios con caret) + "Página 2 de 5" en el centro. 20 por página.
+- **Cargando:** la primera vez, `CargandoLista` (5 tarjetas skeleton). Al cambiar la búsqueda o la página, la lista anterior queda visible al 60 % de opacidad con `aria-busy`.
+- **Vacíos:** sin cotizaciones → "Aún no hay cotizaciones" + "Crea la primera en menos de un minuto." + **Nueva cotización**. Sin resultados → icono `MagnifyingGlass`, "No encontramos cotizaciones con esa búsqueda." + "Prueba con otro nombre, documento o número, o quita los filtros." + **Quitar filtros**. Página fuera de rango → "Esta página ya no tiene cotizaciones." + **Ir a la página 1**. Error → `EstadoVacio` variante error, "No pudimos cargar el historial." + **Reintentar**.
 - **Badges de estado** (texto + icono, nunca solo color):
 
 | Estado | Texto | Icono | Tono |
@@ -198,7 +205,8 @@ Todo monto, cantidad, número de cotización y fecha usa `tabular-nums` y se ali
 | ANULADA | Anulada | `Prohibit` | neutro (`surface` / `text-muted`), sin tachado |
 | ERROR | Error | `WarningCircle` | error |
 
-- **Acciones por fila** (según estado): Ver PDF (`Eye`) · Enviar (`PaperPlaneTilt`) · Reenviar (`ArrowsClockwise`) · Anular (`Prohibit`, con confirmación). En escritorio, los 2 primeros son botones-icono con tooltip/`aria-label` y el resto va en el menú; en móvil, todo va en el menú.
+- **Acciones por fila** (`AccionesCotizacion`, reglas en `lib/historial.ts` → `accionesDisponibles`): **Abrir PDF** (`Eye`, enlace a Drive en otra pestaña, si hay PDF) · **Enviar** (`PaperPlaneTilt`, solo GENERADA) · **Reenviar** (`ArrowsClockwise`, solo ENVIADA) · **Anular** (`Prohibit`, peligro, solo GENERADA; nunca en una ENVIADA). En escritorio, Abrir PDF y Enviar son botones-icono con `aria-label` y `title`, y Reenviar y Anular van en el menú; los huecos vacíos mantienen alineadas las filas. En móvil, todo va en el menú. Un número sin el formato COT-AAAA-NNNN (datos de prueba) solo permite Abrir PDF.
+- Enviar, Reenviar y Anular piden confirmación con **un solo** `DialogoConfirmacion` para toda la página (textos en §10); Enviar y Reenviar muestran el correo destino en semibold con icono `Envelope`. Mientras la acción corre, el botón del diálogo muestra el spinner y no se puede cerrar. Al terminar, se actualiza **solo esa fila** (badge, reenvíos) y un toast confirma; la fila sigue visible aunque ya no coincida con el filtro hasta la siguiente carga. Si el estado cambió en otra parte (`ESTADO_INVALIDO`, `YA_ENVIADA`) o Google no respondió, el toast lo explica y la lista se vuelve a cargar.
 
 ---
 
@@ -308,19 +316,21 @@ Segunda excepción a la regla de hex.
 | Vista previa | Título "Revisa y envía" · **Enviar a {correo}** · **Corregir** · **Descartar** · "Abrir PDF en Drive" · "Si no ves el PDF, ábrelo en Drive. La vista previa necesita tu sesión de Google en este navegador." |
 | Confirmar enviar | "¿Enviar la cotización?" + "Enviaremos la cotización COT-2026-0012 con el PDF adjunto a {correo}." → **Enviar** / **Cancelar** |
 | Confirmar corregir | "¿Corregir la cotización?" + "Anularemos la cotización COT-2026-0012 (seguirá en tu historial) y volverás al formulario con los mismos datos. Al generar de nuevo tendrá otro número." → **Anular y corregir** (peligro) / **Cancelar** |
-| Éxito al enviar | Título "Cotización enviada" · "Listo. Enviamos la cotización COT-2026-0012 a cliente@correo.com." · "El PDF también quedó guardado en tu Drive." → **Nueva cotización** |
+| Éxito al enviar | Título "Cotización enviada" · "Listo. Enviamos la cotización COT-2026-0012 a cliente@correo.com." · "El PDF también quedó guardado en tu Drive." → **Nueva cotización** · "Abrir PDF en Drive" · "Ver historial" |
+| Confirmar reenviar (historial) | "¿Reenviar la cotización?" + "Enviaremos otra vez la cotización COT-2026-0012 con el PDF adjunto a: {correo}" (+ "Ya la reenviaste 2 veces." si aplica) → **Reenviar** / **Cancelar** |
+| Toasts del historial | "Listo. Enviamos la cotización COT-2026-0012 a {correo}." · "Reenviamos la cotización COT-2026-0012 a {correo}." · "Anulamos la cotización COT-2026-0012." |
 | Errores de cotización (`lib/errores.ts`) | Ya enviada: "Esta cotización ya fue enviada." · Tiempo agotado: "Google tardó demasiado. Revisa la hoja antes de reintentar." · Genérico: "Algo salió mal. Inténtalo de nuevo en unos minutos." |
 | Confirmar anular | "¿Anular la cotización COT-2026-0012? Seguirá en tu historial, pero ya no podrás enviarla." → **Anular cotización** / **Cancelar** |
 | Confirmar descartar | "¿Descartar esta cotización? Se perderán los cambios." → **Descartar** / **Seguir editando** |
 | Error de campo | "Escribe un correo válido, por ejemplo nombre@correo.com." |
 | Error de cantidad | "La cantidad debe ser mayor que cero." |
-| Historial vacío | "Aún no tienes cotizaciones. Crea la primera en menos de un minuto." → **Nueva cotización** |
+| Historial vacío | "Aún no hay cotizaciones" + "Crea la primera en menos de un minuto." → **Nueva cotización** |
 | Sin resultados | "No encontramos cotizaciones con esa búsqueda." |
 | Error de conexión | "No pudimos conectar. Revisa tu internet e inténtalo de nuevo." → **Reintentar** |
 | Cuota de correo | "Llegaste al límite diario de correos de Gmail. La cotización quedó guardada; envíala mañana." |
 | Dictado | "Escuchando… habla con normalidad." · "No escuchamos nada. Toca el micrófono e inténtalo otra vez." · "Activa el permiso del micrófono en tu navegador." · "Usa el micrófono de tu teclado para dictar." |
 | Login | Título "Ingresa tu contraseña" · ayuda "Este cotizador es privado." · botón **Entrar** ("Entrando…") · "Escribe tu contraseña." · "Contraseña incorrecta. Intenta de nuevo." · demasiados intentos (429): "Demasiados intentos. Espera un minuto." |
-| Portada | `/` lleva directo a "Nueva cotización" (la portada provisional de la Fase 4 ya no existe). **Cerrar sesión** (fantasma) en el encabezado |
+| Portada | `/` lleva directo a "Nueva cotización" (la portada provisional de la Fase 4 ya no existe). Encabezado: **Nueva cotización** · **Historial** · **Cerrar sesión** |
 | Formulario | Título "Nueva cotización" · "Elige el cliente, agrega los ítems y genera el PDF." · "Aún no agregaste ítems. Búscalos en el catálogo o agrega una línea libre." · "Escribe un número, por ejemplo 2.5." · "Para generar, falta: …" · **Mostrar qué falta** · "Guardamos a {nombre} en tus clientes." · "Recuperamos tu borrador." |
 
 Reglas: tratar de "tú"; frases cortas; verbos concretos en los botones; sin tecnicismos ("no pudimos conectar", no "error 500"). Nunca "factura", "comprobante" ni "garantizado".

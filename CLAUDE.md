@@ -37,27 +37,33 @@ cotizador-pdf/
     app/page.tsx         redirige a /cotizaciones/nueva
     app/login/           página de login + FormularioLogin (cliente)
     app/cotizaciones/layout.tsx   EncabezadoApp + ProveedorToast
+    app/cotizaciones/page.tsx     historial: Historial (búsqueda con voz y 300 ms, filtros y página en la URL,
+                         tarjetas < 768 / tabla, un DialogoConfirmacion para enviar/reenviar/anular),
+                         AccionesCotizacion (según estado)
     app/cotizaciones/nueva/       page.tsx, FormularioCotizacion (fases editar → vista → enviada; carga,
                          borrador, totales, generar con idempotencia), SeccionCliente, SeccionItems,
                          VistaPrevia (iframe + enviar/corregir/descartar), CotizacionEnviada,
                          borrador.ts (localStorage con try/catch)
     app/api/login|logout|ping|config|catalogo|clientes/route.ts   Route Handlers (docs/API.md, "Rutas de Next.js")
-    app/api/cotizaciones/route.ts (generar) y [numero]/enviar|anular/route.ts  (maxDuration 60)
+    app/api/cotizaciones/route.ts (GET listar, POST generar) y [numero]/enviar|reenviar|anular/route.ts  (maxDuration 60)
     proxy.ts             exige la cookie cot_sesion salvo /login, /api/login y estáticos
     app/design-preview/  página de validación del sistema (404 en producción)
     components/Logo.tsx  wordmark + símbolo (variantes encabezado y login)
-    components/EncabezadoApp.tsx  BotonCerrarSesion.tsx
+    components/EncabezadoApp.tsx  NavegacionApp.tsx (Nueva cotización · Historial, aria-current)  BotonCerrarSesion.tsx
     components/ui/       Boton, Campo, CampoDinero, CampoConVoz, CampoNumeroConVoz, BotonMicrofono,
                          useCampoVoz (micrófono + ayuda + aria-live), Selector, Autocompletar,
                          TablaItems, BloqueTotales, Badge, Tarjeta, Aviso, Toast, Dialogo, Skeleton,
-                         EstadoVacio, EtiquetaSeccion
+                         EstadoVacio, EtiquetaSeccion, MenuAcciones; Boton exporta claseBoton() para enlaces
     hooks/useDictado.ts  dictado por voz (Web Speech API, es-PE)
-    hooks/useRecurso.ts  carga una ruta GET propia (cargando / listo / error + reintentar)
+    hooks/useRecurso.ts  carga una ruta GET propia (cargando / listo / error + reintentar, recargando, mutar)
     lib/firma.ts                 firmar(), armarSobre(), tipos del contrato
     lib/cliente-apps-script.ts   llamar(), prepararSobre(), enviarSobre() (opción tiempoMaximoMs)
     lib/formato.ts       formatearMoneda(), formatearFecha(), formatearFechaHora(), parsearMonto()
     lib/calculos.ts      calcularImporte(), calcularTotales() (copia de gas/src/Calculos.js)
-    lib/validacion.ts    validarCliente/Items/Notas/TextoBusqueda/Generar/NumeroCotizacion (mismas reglas que gas)
+    lib/validacion.ts    validarCliente/Items/Notas/TextoBusqueda/Generar/NumeroCotizacion/Listado/Confirmacion
+                         (mismas reglas que gas)
+    lib/historial.ts     leerFiltros()/armarConsulta() (URL), accionesDisponibles(), actualizarFila(),
+                         leerPaginaHistorial() (forma de la respuesta), mensajeErrorAccion(), debeRecargar()
     lib/numeros.ts       interpretarNumeroDictado(), interpretarMontoDictado() (céntimos)
     lib/formulario.ts    estado del formulario, analizarFormulario() (errores, importes, totales,
                          pendientes, datos listos), normalizarFormulario() (borrador)
@@ -76,7 +82,7 @@ cotizador-pdf/
     scripts/llamar.ts    CLI de desarrollo: llama cualquier acción firmada
     scripts/hash-password.ts  pide la contraseña oculta e imprime el hash scrypt
     test/                firma, formato, cliente, sesion, contrasena, api, calculos, validacion,
-                         numeros, formulario, pedir, errores
+                         numeros, formulario, pedir, errores, historial
   gas/                   Apps Script (JavaScript V8, sin transpilar)
     .clasp.json (rootDir: src)  .claspignore  package.json
     src/appsscript.json  src/Main.js (acciones)  src/Firma.js  src/Respuesta.js
@@ -87,9 +93,11 @@ cotizador-pdf/
     src/Plantilla.js     marcadores, nombre del PDF, llenarDocumento()
     src/Cotizaciones.js  generar, enviar, reenviar, anular (candado + estados)
     src/Correo.js        armarCorreo() (puro) y envío con MailApp
+    src/Historial.js     cotizaciones.listar: validarListar(), filtrarCotizaciones() (puras), caché de documentos
+    src/Prueba.js        SOLO DESARROLLO: sembrarDatosPrueba() / borrarDatosPrueba() (COT-PRUEBA-NNNN)
     src/CrearPlantilla.js  crearPlantilla(): arma el Doc de DESIGN.md §7 y guarda su ID en Config
     test/*.test.js       firma, procesar, validacion, calculos, correlativo, seguridad, datos,
-                         formato, plantilla, cotizaciones, estados, correo
+                         formato, plantilla, cotizaciones, estados, correo, historial, prueba
 ```
 
 ## Comandos
@@ -108,6 +116,8 @@ cotizador-pdf/
 
 | editor GAS | `autorizar()` | Pide los permisos (Sheets, Docs, Drive, correo). Ejecutar tras cambiar `oauthScopes` |
 | editor GAS | `crearPlantilla()` | Crea la plantilla del PDF y escribe `PLANTILLA_DOC_ID`; no duplica si ya existe |
+| editor GAS | `sembrarDatosPrueba()` | **Solo desarrollo.** Escribe 25 cotizaciones `COT-PRUEBA-0001…0025` y 5 clientes `prueba-cliente-01…05` (OTRO, `PRUEBA-01…05`, correos `@example.com`). Reemplaza las de prueba que ya hubiera |
+| editor GAS | `borrarDatosPrueba()` | **Solo desarrollo.** Borra únicamente las filas `COT-PRUEBA-NNNN` y los clientes `prueba-cliente-NN`. Ejecutarlo antes de usar la app en serio |
 
 Después de cada `clasp push`, el despliegue web sigue en la versión anterior hasta que corres `clasp update-deployment`. Usa `clasp push --force` cuando cambia `appsscript.json` (si no, pregunta y se queda esperando).
 Si el código nuevo usa un servicio de Google que todavía no está autorizado, la Web App responde HTML (el cliente lo ve como `ERROR_INTERNO`) hasta que el dueño ejecute una función en el editor y acepte los permisos.
@@ -141,6 +151,15 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - Nunca usar "factura", "boleta", "comprobante" ni "garantizado"; mostrar siempre si los precios incluyen IGV.
 
 ## Estado actual
+**Fase 6: historial** (2026-12-05).
+- Hecho: acción `cotizaciones.listar` (despliegue versión 11) con búsqueda sin tildes ni mayúsculas en número, cliente y documento; filtro por estado; 20 por página; la más reciente primero. Página `/cotizaciones` (tarjetas < 768, tabla desde 768, búsqueda con dictado y 300 ms, chips Todas/Generadas/Enviadas/Anuladas, paginación, vacíos y error) con Abrir PDF, Enviar, Reenviar y Anular según estado, y la fila se actualiza sin recargar. Rutas `GET /api/cotizaciones` y `POST /api/cotizaciones/[numero]/reenviar`. Encabezado con "Nueva cotización", "Historial" y "Cerrar sesión"; la pantalla de éxito enlaza "Ver historial". `sembrarDatosPrueba()` / `borrarDatosPrueba()` (solo desarrollo).
+- Verificado en vivo (`next start` local contra Apps Script real, con los 25 datos de prueba sembrados): `q=COT-PRUEBA` → página 1 = 20 y página 2 = 5; "garcia" → las 5 de "José García Pérez"; número exacto → 1; `estado=ENVIADA` → solo ENVIADA; `estado=X`, `pagina=0`, `q` de 101 → 400 en ~5 ms sin llamar a Apps Script; reenviar sin `confirmar: true` → 400, con número de prueba → 400, Origin ajeno → 403, con `confirmar: true` sobre COT-2026-0004 → `reenvios` 0 → 1 (correo al cliente de prueba); anular una ENVIADA → 409 `ESTADO_INVALIDO`; `/cotizaciones` sin sesión → 307 a `/login`. Tiempos de `GET /api/cotizaciones`: 1,5–2,4 s.
+- **No verificado en navegador** (sin herramienta de navegador en la sesión): 360 px sin desplazamiento (encabezado incluido), menú de acciones, diálogos, dictado en la búsqueda, botón Atrás con filtros y la llegada del correo reenviado. Anular desde el historial no se probó contra una GENERADA nueva (la ruta es la de la Fase 5, ya verificada).
+- Pruebas: web 96, gas 162.
+- Decisiones: parámetro `por_pagina` (snake_case, como el resto del contrato); los datos `COT-PRUEBA-NNNN` son de solo lectura (no cumplen el formato del número: sin acciones y el correlativo los ignora); `leerTabla` usa `getDataRange()` (una llamada); sin búsqueda no se lee Clientes y con búsqueda el mapa de documentos va 5 min a CacheService (lo borra `guardarCliente`); filtros y página con `router.push`, búsqueda con `router.replace`; valores inválidos en la URL de la página vuelven al valor por defecto (la API, en cambio, responde 400); sin chip "Con error" (la API acepta `ERROR`); enviar también pide confirmación en el historial; tras `ESTADO_INVALIDO`, `YA_ENVIADA` o sin respuesta de Google, la lista se recarga.
+- **Datos de prueba:** ejecutar `borrarDatosPrueba()` antes de usar la app en serio. COT-2026-0004 quedó con 1 reenvío.
+- Pendiente para fases siguientes: detalle de una cotización y catálogo en pantalla.
+
 **Fase 5: crear una cotización de punta a punta** (2026-12-05).
 - Hecho: pantalla `/cotizaciones/nueva` (`/` redirige ahí) con cliente (buscar, elegir, editar, crear y guardar), ítems del catálogo o libres, notas, dictado en todos los campos de texto y números, totales en vivo con `lib/calculos.ts` y borrador en localStorage; generar con vista previa (iframe de Drive), enviar con confirmación, corregir (anula y vuelve con los mismos datos) y descartar (anula y vacía), y pantalla de éxito. Rutas `GET /api/config`, `/api/catalogo`, `/api/clientes?q=`, `POST /api/clientes`, `/api/cotizaciones`, `/api/cotizaciones/[numero]/enviar|anular`.
 - Verificado en vivo (build de producción local contra Apps Script real): 3 ítems (uno del catálogo con cantidad 2.5) → totales de la web = los de `generar` (14632 / 2634 / 17266); generar en ~11–12 s; la misma clave devuelve el mismo número; corregir deja la anterior en ANULADA y genera un número nuevo; dos "enviar" simultáneos → uno ENVIADA y otro `YA_ENVIADA` (un solo correo); anular una ENVIADA → `ESTADO_INVALIDO`; número mal formado → 400 sin llamar a Apps Script.
@@ -148,7 +167,7 @@ Si el código nuevo usa un servicio de Google que todavía no está autorizado, 
 - Pruebas: web 80, gas 144. Los 15 casos de `docs/casos-calculo.json` pasan en las dos.
 - Decisiones: los ítems del formulario son tarjetas en todos los anchos (la tabla no deja sitio a los micrófonos); los errores se muestran al salir del campo y el botón Generar explica qué falta; el formulario se bloquea mientras se genera; la clave de idempotencia se conserva si no hubo respuesta de Google y cambia si respondió con error o si cambian los datos (ver docs/API.md); `lib/cliente-apps-script.ts` marca los fallos de transporte con `falla` y las rutas los devuelven como `TIEMPO_AGOTADO` (504) o `SIN_RESPUESTA` (502); `generar` espera 55 s a Apps Script y la ruta tiene `maxDuration = 60`; corregir y descartar piden confirmación porque anulan el número; si se recarga la página en la vista previa, la cotización queda GENERADA en la hoja (se verá en el historial).
 - Datos de prueba nuevos: COT-2026-0003 (ANULADA) y COT-2026-0004 (ENVIADA), del cliente "Cliente de Prueba Fase Tres". Bórralos junto con los de la Fase 3 antes de usar la app en serio.
-- Pendiente para fases siguientes: historial (`cotizaciones.listar`), reenvío y catálogo en pantalla.
+- Pendiente para fases siguientes: historial y reenvío (hechos en la Fase 6) y catálogo en pantalla.
 
 **Fase 4: acceso, puente y deploy** (2026-12-05).
 - **URL de producción: https://cotiza-pdf-with-google-suite.vercel.app** (repo público `DEVTAYPE/cotiza-pdf-with-google-suite`).

@@ -215,3 +215,39 @@ export function validarNumeroCotizacion(numero: unknown): Resultado<string> {
   if (!RE_NUMERO_COTIZACION.test(n)) return fallo({ numero: "El número debe tener el formato COT-2026-0001." });
   return resultado({}, n);
 }
+
+// --- Historial (mismas reglas que validarListar en gas/src/Historial.js) ---
+
+export const ESTADOS_FILTRO = ["GENERADA", "ENVIADA", "ANULADA", "ERROR"] as const;
+export type EstadoFiltro = (typeof ESTADOS_FILTRO)[number];
+export const MAX_TEXTO_HISTORIAL = 100;
+const RE_PAGINA = /^\d{1,5}$/;
+
+export type FiltrosListado = { q: string; estado: EstadoFiltro | ""; pagina: number };
+
+/**
+ * Parámetros de GET /api/cotizaciones (texto de la URL). Vacíos → sin filtro y página 1.
+ * Campos con error: q (más de 100 caracteres), estado (fuera de la lista), pagina (entero de 1 a 99999).
+ */
+export function validarListado(p: { q?: string | null; estado?: string | null; pagina?: string | null }): Resultado<FiltrosListado> {
+  const campos: Campos = {};
+
+  const q = limpiarTexto(p.q ?? "") ?? "";
+  if (q.length > MAX_TEXTO_HISTORIAL) campos.q = `La búsqueda puede tener hasta ${MAX_TEXTO_HISTORIAL} caracteres.`;
+
+  const estado = (p.estado ?? "").trim().toUpperCase();
+  const estadoOk = estado === "" || (ESTADOS_FILTRO as readonly string[]).includes(estado);
+  if (!estadoOk) campos.estado = "Elige GENERADA, ENVIADA, ANULADA o ERROR.";
+
+  const textoPagina = (p.pagina ?? "").trim();
+  const pagina = textoPagina === "" ? 1 : RE_PAGINA.test(textoPagina) ? Number(textoPagina) : 0;
+  if (pagina < 1) campos.pagina = "La página debe ser un número entero desde 1.";
+
+  return resultado(campos, { q, estado: estado as EstadoFiltro | "", pagina });
+}
+
+/** Cuerpo de reenviar: `confirmar` debe ser exactamente true (como en Apps Script). */
+export function validarConfirmacion(cuerpo: unknown): Resultado<true> {
+  if (esObjeto(cuerpo) && cuerpo.confirmar === true) return resultado({}, true as const);
+  return fallo({ confirmar: "Confirma que quieres reenviar la cotización." });
+}

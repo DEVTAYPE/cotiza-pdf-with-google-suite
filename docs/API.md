@@ -89,7 +89,7 @@ En Next.js, `web/lib/cliente-apps-script.ts` también devuelve `ERROR_INTERNO` c
 | `cotizacion.enviar` | **Implementada** (Fase 3) |
 | `cotizacion.reenviar` | **Implementada** (Fase 3) |
 | `cotizacion.anular` | **Implementada** (Fase 3) |
-| `cotizaciones.listar` | Prevista |
+| `cotizaciones.listar` | **Implementada** (Fase 6) |
 
 ### `ping`
 
@@ -224,6 +224,27 @@ Reglas puras en `gas/src/Estados.js`. Enviar, reenviar y anular releen el estado
 - Solo `GENERADA` → `ANULADA`. El PDF se conserva en Drive.
 - Respuesta: `{ "numero", "estado": "ANULADA" }`. Errores: `NO_ENCONTRADO`, `ESTADO_INVALIDO`.
 
+### `cotizaciones.listar`
+
+- `datos`: `{ "q"?: "<hasta 100 caracteres>", "estado"?: "GENERADA" | "ENVIADA" | "ANULADA" | "ERROR", "pagina"?: 1, "por_pagina"?: 20 }`. Vacíos o ausentes: sin búsqueda, todos los estados, página 1 y 20 por página (máximo 50). `estado` se acepta en minúsculas.
+- Busca `q` como texto contenido, sin distinguir mayúsculas ni tildes, en `numero`, `cliente_nombre` y el `num_doc` del cliente (hoja Clientes, por `cliente_id`). "garcia" encuentra "García"; un número exacto devuelve solo esa cotización.
+- Orden: la más reciente primero (`fecha`); con la misma fecha, la que está más abajo en la hoja.
+- Respuesta:
+  ```json
+  {
+    "items": [
+      { "numero": "COT-2026-0004", "fecha": "<ISO Lima>", "cliente_nombre": "…", "cliente_correo": "…", "total": 17266,
+        "estado": "ENVIADA", "pdf_url": "https://drive.google.com/…", "enviada_en": "<ISO Lima o vacío>", "reenvios": 1 }
+    ],
+    "total": 29, "pagina": 1, "paginas": 2
+  }
+  ```
+  `paginas` es al menos 1. Una página mayor que `paginas` devuelve `items: []` (no se recorta).
+- Solo lee (sin candado). Sin `q` no lee la hoja Clientes; con `q`, el mapa `cliente_id → num_doc` se guarda 5 min en CacheService y `guardarCliente()` lo borra (un cambio hecho a mano en Sheets tarda hasta 5 min en verse en la búsqueda).
+- Errores: `DATOS_INVALIDOS` con `campos.q`, `campos.estado`, `campos.pagina` (entero ≥ 1) o `campos.por_pagina` (entero de 1 a 50).
+- Funciones puras en `gas/src/Historial.js` (`validarListar`, `filtrarCotizaciones`, `itemHistorial`). Tiempo medido: 1,5–2,7 s de punta a punta con 29 filas.
+- **Datos de prueba (solo desarrollo):** `sembrarDatosPrueba()` y `borrarDatosPrueba()` en `gas/src/Prueba.js` (ver CLAUDE.md). Sus números `COT-PRUEBA-NNNN` no tienen el formato oficial: el correlativo los ignora y enviar, reenviar y anular los rechazan con `DATOS_INVALIDOS`.
+
 ## Rutas de Next.js (navegador → servidor)
 
 Mismo formato de respuesta (`{ ok, datos }` / `{ ok:false, error }`), pero con estados HTTP reales y siempre `Cache-Control: no-store`.
@@ -239,6 +260,8 @@ Mismo formato de respuesta (`{ ok, datos }` / `{ ok:false, error }`), pero con e
 | `POST /api/cotizaciones` | Sí | `{ cliente, items, notas?, idempotencia }` validado igual que `validarGenerar` (400 con `campos` `cliente.*`, `items[i].*`, `notas`, `idempotencia`) → `cotizacion.generar` (espera hasta 55 s; `maxDuration` 60) → `{ numero, estado, subtotal, igv, total, pdf_url, pdf_vista_previa_url }`. Las URL deben ser de `https://drive.google.com/`. |
 | `POST /api/cotizaciones/[numero]/enviar` | Sí | Cuerpo `{}`. `numero` con formato `COT-AAAA-NNNN` (si no, 400 sin llamar a Apps Script) → `cotizacion.enviar` → `{ numero, estado, enviada_en, correo }`. |
 | `POST /api/cotizaciones/[numero]/anular` | Sí | Igual que enviar → `cotizacion.anular` → `{ numero, estado: "ANULADA" }`. |
+| `POST /api/cotizaciones/[numero]/reenviar` | Sí | Cuerpo `{ "confirmar": true }` (exactamente `true`; si no, 400 con `campos.confirmar` sin llamar a Apps Script). Número como en enviar → `cotizacion.reenviar` → `{ numero, estado: "ENVIADA", reenvios, ultimo_reenvio_en, correo }`. |
+| `GET /api/cotizaciones?q=&estado=&pagina=` | Sí | `q` de hasta 100 caracteres, `estado` vacío o `GENERADA`/`ENVIADA`/`ANULADA`/`ERROR`, `pagina` entero de 1 a 99999 (si no, 400 con `campos` sin llamar a Apps Script; `lib/validacion.ts` → `validarListado`) → `cotizaciones.listar` con `por_pagina: 20` (espera hasta 20 s) → `{ items, total, pagina, paginas }`. Descarta filas con forma inválida y exige `pdf_url` vacío o de `https://drive.google.com/` (`lib/historial.ts` → `leerPaginaHistorial`). |
 | `POST /api/clientes` | Sí | `{ cliente }` validado con `lib/validacion.ts` (400 con `campos` sin prefijo, como `clientes.guardar`) → `clientes.guardar` → `{ cliente, creado }`. |
 
 - `proxy.ts` exige la sesión en todo salvo `/login`, `/api/login` y los estáticos: sin ella, las páginas redirigen a `/login` y `/api/*` responde 401. Cada Route Handler vuelve a verificarla.

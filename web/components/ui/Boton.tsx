@@ -18,6 +18,18 @@ const tamanos: Record<TamanoBoton, string> = {
   icono: "size-11 justify-center",
 };
 
+/** Clases de un botón, para dar el mismo aspecto a un enlace (<Link>, <a>). */
+export function claseBoton({ variante = "primario", tamano = "md", anchoCompleto = false }: { variante?: VarianteBoton; tamano?: TamanoBoton; anchoCompleto?: boolean } = {}) {
+  return cx(
+    "inline-flex shrink-0 items-center justify-center rounded-md text-base font-semibold whitespace-nowrap select-none",
+    "transition-[background-color,color,border-color,filter] duration-150 ease-out",
+    "disabled:cursor-not-allowed disabled:opacity-50",
+    variantes[variante],
+    tamanos[tamano],
+    anchoCompleto && "w-full",
+  );
+}
+
 export type BotonProps = ComponentProps<"button"> & {
   variante?: VarianteBoton;
   tamano?: TamanoBoton;
@@ -48,15 +60,7 @@ export function Boton({
       type={type}
       disabled={inactivo}
       aria-busy={cargando || undefined}
-      className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-md text-base font-semibold whitespace-nowrap select-none",
-        "transition-[background-color,color,border-color,filter] duration-150 ease-out",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        variantes[variante],
-        tamanos[tamano],
-        anchoCompleto && "w-full",
-        className,
-      )}
+      className={cx(claseBoton({ variante, tamano, anchoCompleto }), className)}
       {...resto}
     >
       {cargando ? (

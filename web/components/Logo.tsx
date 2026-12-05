@@ -24,11 +24,13 @@ export function SimboloLogo({ tamano = 24, className }: { tamano?: number; class
 export type LogoProps = {
   /** encabezado: horizontal y compacto. login: grande y apilado. */
   variante?: "encabezado" | "login";
+  /** Solo encabezado: bajo 640 px muestra solo el símbolo (el nombre queda para lectores de pantalla). */
+  compacto?: boolean;
   className?: string;
 };
 
 /** Wordmark "Cotizador PDF". Sustituible por el logo del negocio. */
-export function Logo({ variante = "encabezado", className }: LogoProps) {
+export function Logo({ variante = "encabezado", compacto = false, className }: LogoProps) {
   if (variante === "login") {
     return (
       <span className={cx("inline-flex flex-col items-center gap-3", className)}>
@@ -42,7 +44,7 @@ export function Logo({ variante = "encabezado", className }: LogoProps) {
   return (
     <span className={cx("inline-flex items-center gap-2", className)}>
       <SimboloLogo tamano={28} />
-      <span className="text-base font-semibold tracking-tight text-text">
+      <span className={cx("text-base font-semibold tracking-tight text-text", compacto && "max-sm:sr-only")}>
         Cotizador <span className="font-medium text-accent">PDF</span>
       </span>
     </span>

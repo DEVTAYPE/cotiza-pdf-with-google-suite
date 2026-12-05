@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validarCliente, validarGenerar, validarItems, validarNotas, validarNumeroCotizacion, validarTextoBusqueda } from "../lib/validacion.ts";
+import {
+  validarCliente,
+  validarConfirmacion,
+  validarGenerar,
+  validarItems,
+  validarListado,
+  validarNotas,
+  validarNumeroCotizacion,
+  validarTextoBusqueda,
+} from "../lib/validacion.ts";
 
 // Espejo de gas/test/validacion.test.js: las reglas deben coincidir con Apps Script.
 const clienteOk = { tipo_doc: "DNI", num_doc: "12345678", nombre: "Ana Pérez", correo: "ana@correo.pe" };
@@ -174,4 +183,29 @@ test("validarNumeroCotizacion", () => {
   for (const n of ["COT-2026-1", "COT-26-0001", "2026-0001", "COT-2026-0001/../x", "", 5, undefined]) {
     assert.ok(validarNumeroCotizacion(n).campos.numero, String(n));
   }
+});
+
+// Espejo de validarListar (gas/test/historial.test.js), con los valores como llegan en la URL.
+test("validarListado: valores por defecto", () => {
+  assert.deepEqual(validarListado({}), { ok: true, campos: {}, valor: { q: "", estado: "", pagina: 1 } });
+  assert.deepEqual(validarListado({ q: null, estado: null, pagina: null }).valor, { q: "", estado: "", pagina: 1 });
+  assert.deepEqual(validarListado({ q: "  ", estado: "", pagina: "" }).valor, { q: "", estado: "", pagina: 1 });
+});
+
+test("validarListado normaliza", () => {
+  assert.deepEqual(validarListado({ q: " José   García ", estado: " enviada ", pagina: "2" }).valor, { q: "José García", estado: "ENVIADA", pagina: 2 });
+  for (const estado of ["GENERADA", "ENVIADA", "ANULADA", "ERROR"]) assert.equal(validarListado({ estado }).ok, true, estado);
+});
+
+test("validarListado rechaza estado, página y búsqueda fuera de regla", () => {
+  for (const estado of ["GENERANDO", "TODAS", "x"]) assert.ok(validarListado({ estado }).campos.estado, estado);
+  for (const pagina of ["0", "-1", "1.5", "abc", "1e3", "100000"]) assert.ok(validarListado({ pagina }).campos.pagina, pagina);
+  assert.equal(validarListado({ pagina: "99999" }).ok, true);
+  assert.ok(validarListado({ q: "x".repeat(101) }).campos.q);
+  assert.equal(validarListado({ q: "x".repeat(100) }).ok, true);
+});
+
+test("validarConfirmacion exige confirmar === true", () => {
+  assert.equal(validarConfirmacion({ confirmar: true }).ok, true);
+  for (const c of [{}, { confirmar: "true" }, { confirmar: 1 }, null, [], "x"]) assert.ok(validarConfirmacion(c).campos.confirmar, JSON.stringify(c));
 });

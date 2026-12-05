@@ -1,6 +1,8 @@
-import { CheckCircleIcon, FilePdfIcon, PlusIcon } from "@phosphor-icons/react/ssr";
-import { Boton } from "@/components/ui/Boton";
+import Link from "next/link";
+import { CheckCircleIcon, ClockCounterClockwiseIcon, FilePdfIcon, PlusIcon } from "@phosphor-icons/react/ssr";
+import { Boton, claseBoton } from "@/components/ui/Boton";
 import { Tarjeta } from "@/components/ui/Tarjeta";
+import { cx } from "@/lib/clases";
 
 export type CotizacionEnviadaProps = { numero: string; correo: string; pdfUrl: string; onNueva: () => void };
 
@@ -32,6 +34,10 @@ export function CotizacionEnviada({ numero, correo, pdfUrl, onNueva }: Cotizacio
               Abrir PDF en Drive
             </a>
           )}
+          <Link href="/cotizaciones" className={cx(claseBoton({ variante: "fantasma" }), "gap-2 px-3")}>
+            <ClockCounterClockwiseIcon size={20} weight="light" aria-hidden />
+            Ver historial
+          </Link>
         </div>
       </div>
     </Tarjeta>

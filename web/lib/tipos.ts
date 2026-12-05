@@ -46,3 +46,22 @@ export type EnvioCotizacion = { numero: string; estado: "ENVIADA"; enviada_en: s
 
 /** POST /api/cotizaciones/[numero]/anular */
 export type AnulacionCotizacion = { numero: string; estado: "ANULADA" };
+
+/** POST /api/cotizaciones/[numero]/reenviar */
+export type ReenvioCotizacion = { numero: string; estado: "ENVIADA"; reenvios: number; ultimo_reenvio_en: string; correo: string };
+
+/** Una fila de GET /api/cotizaciones. Fechas en ISO 8601 (hora de Lima); `enviada_en` y `pdf_url` pueden venir vacíos. */
+export type ItemHistorial = {
+  numero: string;
+  fecha: string;
+  cliente_nombre: string;
+  cliente_correo: string;
+  total: number;
+  estado: EstadoCotizacion;
+  pdf_url: string;
+  enviada_en: string;
+  reenvios: number;
+};
+
+/** GET /api/cotizaciones?q=&estado=&pagina= */
+export type PaginaHistorial = { items: ItemHistorial[]; total: number; pagina: number; paginas: number };
